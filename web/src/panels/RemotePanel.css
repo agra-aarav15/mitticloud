@@ -1,5 +1,8 @@
-/* RemotePanel — the connect hub: Apps (MCP, keys, ZCode remote, SSH),
-   Devices (project memory + laptop pairing), Reach (the real addresses).
+/* RemotePanel — the connect hub, as three plain numbered steps:
+   Devices (project memory + laptop pairing), the SSH door, and Reach (the
+   real addresses of this cloud). The segmented control this file once carried
+   was dropped when the panel became a single vertical read, so its .rp-seg /
+   .rp-thumb rules went with it.
    Strict monochrome, motion from tokens.css, agent chat lives elsewhere. */
 
 .rp-panel {
@@ -23,61 +26,8 @@
   margin-top: 2px;
 }
 
-/* --- segment control with the sliding thumb --- */
 
-.rp-segments {
-  position: relative;
-  display: flex;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.03);
-}
-.rp-thumb {
-  position: absolute;
-  inset: 4px;
-  width: calc((100% - 8px) / 3);
-  background: linear-gradient(135deg, #ffffff, #d4d4d4);
-  border-radius: 10px;
-  transform: translateX(calc(var(--seg-i, 0) * 100%));
-  transition: transform var(--t-med) var(--ease);
-  pointer-events: none;
-}
-.rp-seg {
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  padding: 9px 12px;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: color var(--t-fast);
-}
-.rp-seg:hover {
-  color: var(--text);
-}
-.rp-seg.active {
-  color: #0a0a0a;
-}
-.rp-seg:focus-visible {
-  outline: 2px solid #fafafa;
-  outline-offset: -2px;
-}
-
-/* segment body re-enters on every switch (keyframes live in tokens.css) */
-.rp-body {
-  min-width: 0;
-  animation: main-in var(--t-fast) ease;
-}
-
-/* --- cards (one list per segment, .stag makes them land one by one) --- */
+/* --- cards (.stag makes them land one by one) --- */
 
 .rp-cards {
   display: flex;

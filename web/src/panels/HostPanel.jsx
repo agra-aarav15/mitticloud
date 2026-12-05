@@ -709,8 +709,8 @@ export default function HostPanel() {
     }
   }
 
-  const sitesList = sites === null ? null : sites
-  const appsList = apps === null ? null : apps
+  const sitesList = sites
+  const appsList = apps
 
   return (
     <div className="hs-panel">

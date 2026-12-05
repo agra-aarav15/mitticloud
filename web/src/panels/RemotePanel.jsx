@@ -539,7 +539,8 @@ function SshCard() {
         </button>
       </div>
       <p className="muted rp-note">
-        File access (SFTP) and shell commands both work. ZCode and Cursor deploy their server
+        Shell commands work; SFTP file access is read-only, so the door never writes back.
+        ZCode and Cursor deploy their server
         over this door and run on the phone's Node.
       </p>
     </div>

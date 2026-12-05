@@ -13,7 +13,7 @@ small VPS. No subscriptions. No paid server. Your files stay where you put them.
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D_20-339933)
 ![APK](https://img.shields.io/badge/Android-APK-3DDC84)
-![Release](https://img.shields.io/badge/release-v0.20.1-orange)
+![Release](https://img.shields.io/badge/release-v0.20.2-orange)
 ![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 </div>
@@ -56,6 +56,15 @@ Full walkthrough with battery settings: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.m
 
 ---
 
+## What you get in v0.20.2
+
+- **Three leftovers from the v0.14 connect round, closed honestly.** v0.14 shipped the Remote panel with a segmented control (Apps / Devices / Reach) and a sliding thumb. The panel later became a single vertical read with three numbered steps, and the orphaned `.rp-seg` / `.rp-thumb` rules stayed behind — CSS for a control no longer rendered, including a `--seg-i` thumb transform nothing ever set. That dead block is gone, and the file header now says what the panel actually is.
+
+- **SFTP is read-only, and the app finally says so.** The SSH door has refused every write since it was written (`server/lib/sshserver.js` — WRITE, REMOVE, MKDIR, RMDIR and RENAME all answer `SSH_FX_FAILURE`, and any write/CREAT/TRUNC/APPEND open flag is rejected), but the Remote panel told you "File access (SFTP) and shell commands both work", and the README said plain SFTP clients "work as-is". A file manager that mounted the vault and tried to save would fail with no explanation. Both now say read-only, which is what the code has always done. The shell is real and unchanged.
+
+- **A dead ternary in HostPanel.** `sites === null ? null : sites` and its `apps` twin returned the same value on both arms; they are plain aliases now. No behaviour changes.
+
+- No colour, token, motion or layout changes. `npm test` is 219 tests / 215 pass / 0 fail / 4 skipped, and `vite build` exits 0.
 ## What you get in v0.20.1
 
 - **Next.js finally builds on the phone.** The chain was deep, and every layer was proven on the device rather than guessed: the phone's Node is built **without ICU**, so Next.js's bundled packages could not even PARSE (their p{...} regex literals die at compile time). The shim that already saved ZCode now covers **every** code path — module source, runtime RegExp, Function/vm code strings, and the "source-as-text" files Next's edge-runtime evaluates — plus **212 Unicode property classes** (every alias webpack/the edge-runtime spell, like Uppercase_Letter), loose-case lookup, and BOTH TextDecoders (Node's no-ICU build throws on { fatal: true } — the wasm SWC glue hits exactly that). Hosted-app runs of .bin commands execute the tool's own JS on the phone's node instead of the wrapper Android refuses to exec. jest-worker compile children are rerouted onto worker threads like the agent bundle (same arm64 main-thread fault). The build itself is still heavyweight — a real Next app wants roughly 1.5 GB free and a few minutes.
@@ -164,7 +173,7 @@ Full walkthrough with battery settings: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.m
 - **Hosted apps run through a bundled launcher.** Android (API 29+) refuses to execute a file an app can write, so the runner cannot start a script from app storage. The APK ships `libmittinode.so` — a real executable, packaged as a native library so Android extracts it into the executable folder — which loads `libnode.so` and calls `node::Start`. Node runs as the app's own user, with no extra privileges.
 - **Cloudflare Pages hosts static files only.** A running server needs the tunnel for a public link.
 - **Hosted apps with dependencies install through a bundled Yarn, not npm.** The phone's Node runtime ships no npm, and npm itself segfaults on it; the APK bundles Yarn 1 and runs it on the phone's own Node (a desktop still uses npm from PATH). Next.js builds use Next's WebAssembly SWC — Android has no native SWC binary — so a build is slower than on a laptop, wants a few hundred MB of free storage for `node_modules`, and can still fail on a phone with very little RAM. A failed install or build says which step failed and streams the log.
-- **ZCode and Cursor run through the app's SSH door.** They upload their own Linux `node` and server, which Android cannot execute; MittiCloud detects that launch and runs their server with the phone's own Node instead. Because that Node 18 is built without ICU, MittiCloud also supplies a `node:sqlite` stand-in, a `\p{...}` regex rewrite and a local-time `Intl` — verified on a real phone with ZCode 3.15.3 (see v0.18.2). Those stand-ins are approximations (see that section); plain SSH and SFTP clients work as-is, and on a VPS nothing changes.
+- **ZCode and Cursor run through the app's SSH door.** They upload their own Linux `node` and server, which Android cannot execute; MittiCloud detects that launch and runs their server with the phone's own Node instead. Because that Node 18 is built without ICU, MittiCloud also supplies a `node:sqlite` stand-in, a `\p{...}` regex rewrite and a local-time `Intl` — verified on a real phone with ZCode 3.15.3 (see v0.18.2). Those stand-ins are approximations (see that section); plain SSH clients work as-is and SFTP connectors mount the vault read-only (every write is refused, by design), and on a VPS nothing changes.
 - **SSH is off by default**, uses port 8022 on a phone (Android blocks port 22 without root), and listens on the Wi-Fi only while it is turned on.
 
 ## Architecture
