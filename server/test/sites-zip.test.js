@@ -187,7 +187,9 @@ test('a zip whose entries do NOT share one root stays verbatim', async (t) => {
 });
 
 test('a zip bomb that inflates past the cap is refused without wiping the site', async () => {
-  const big = Buffer.alloc(60 * 1024 * 1024, 0); // zeros deflate ~1000:1
+  // zeros deflate ~1000:1; one shared buffer keeps the fixture at 60 MB so the
+  // suite's parallel files do not have to find 120 MB of headroom
+  const big = Buffer.alloc(60 * 1024 * 1024, 0);
   const fd = new FormData();
   fd.append(
     'zip',
