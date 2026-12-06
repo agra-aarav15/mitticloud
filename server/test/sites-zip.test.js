@@ -27,6 +27,11 @@ let base;
 
 before(async () => {
   server = app.listen(0);
+  // The zip-bomb test spends several seconds building its 120 MB payload before
+  // it POSTs. Node closes an idle keep-alive socket after 5 s, so under load the
+  // POST could reuse one the server had just closed (ECONNRESET). Keep this
+  // file's connections open for as long as it runs.
+  server.keepAliveTimeout = 120_000;
   await new Promise((resolve, reject) => {
     server.once('listening', resolve);
     server.once('error', reject);
