@@ -47,7 +47,9 @@ after(async () => {
     server.close(resolve);
     server.closeIdleConnections?.();
   });
-  fs.rmSync(TMP_ROOT, { recursive: true, force: true });
+  // A hosted app's child can hold its folder for a moment after stopAllApps();
+  // Windows answers EPERM instead of deleting, so give the lock time to clear.
+  fs.rmSync(TMP_ROOT, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 async function api(method, url, body) {
