@@ -79,15 +79,41 @@ async function postTunnel(route, body) {
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
+// Both tunnel tests drive the same module-level tunnel singleton, so whatever
+// one leaves behind (a restart timer, a half-stopped child) decides how the
+// next one starts. Put the singleton back to "stopped and settled" before and
+// after each of them; the wait is bounded so a stuck child fails the test
+// instead of hanging the file.
+async function settleTunnel() {
+  await postTunnel('/api/host/tunnel/stop');
+  for (let i = 0; i < 20; i++) {
+    const json = (await getJson('/api/host/tunnel')).json;
+    // Settled means no restart is queued AND the previous child has actually
+    // exited: stop() kills asynchronously, and starting while exitCode is still
+    // null answers 409. The endpoint omits "restarting" when none is pending.
+    if (json && !json.restarting && json.running === false) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('the tunnel never settled: restarting stayed truthy');
+}
+
 test('a tunnel that exits is restarted automatically, and stop cancels it', async () => {
   delete process.env.MITTICLOUD_NATIVE_DIR;
+  await settleTunnel();
   const started = await postTunnel('/api/host/tunnel/quick', { bin: process.execPath });
   assert.equal(started.status, 200);
 
   let json = null;
   for (let i = 0; i < 40; i++) {
     json = (await getJson('/api/host/tunnel')).json;
-    if (json.restarts >= 1 || json.restarting) break;
+    // restarts flips before the log line lands, and the log only keeps its last
+    // 12 lines — a failed restart via node floods them with a module-not-found
+    // stack. Wait until both the counter and the line the assertion below reads
+    // are actually in that window.
+    if (
+      (json.restarts >= 1 || json.restarting) &&
+      json.log.some((l) => /dropped|bringing it back/i.test(l))
+    ) break;
     await new Promise((r) => setTimeout(r, 200));
   }
   assert.ok(json.restarts >= 1 || json.restarting, 'the watchdog queued a restart');
@@ -99,9 +125,11 @@ test('a tunnel that exits is restarted automatically, and stop cancels it', asyn
   await postTunnel('/api/host/tunnel/stop');
   const stopped = (await getJson('/api/host/tunnel')).json;
   assert.equal(Boolean(stopped.restarting), false, 'stopping cancels the pending restart');
+  await settleTunnel();
 });
 
 test('a tunnel whose binary cannot start is marked failed and not retried', async () => {
+  await settleTunnel();
   const { status } = await postTunnel('/api/host/tunnel/quick', { bin: 'definitely-not-a-real-binary-xyz' });
   assert.equal(status, 200);
   await new Promise((r) => setTimeout(r, 400));
@@ -109,4 +137,5 @@ test('a tunnel whose binary cannot start is marked failed and not retried', asyn
   assert.ok(json.failed, 'a missing binary is reported as failed');
   assert.equal(json.restarts || 0, 0, 'a spawn failure is never retried in a loop');
   await postTunnel('/api/host/tunnel/stop');
+  await settleTunnel();
 });
