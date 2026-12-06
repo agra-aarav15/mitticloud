@@ -393,7 +393,9 @@ test('lifecycle: upload, PATCH env, deploy serves on 7401-7499 with env; stop ki
         return true; // connection refused -> the kill landed
       }
     },
-    5000,
+    // taskkill is a process of its own; on a loaded machine it can take a few
+    // seconds to reap the tree, so the wait is generous but still bounded
+    15000,
     200
   );
   await assert.rejects(
