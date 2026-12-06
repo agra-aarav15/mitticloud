@@ -74,11 +74,16 @@ function pushLog(line) {
   if (m && tunnel.mode === 'quick') tunnel.url = m[0];
 }
 
+// A child that was killed reports exitCode null WITH a signal; checking the
+// exit code alone would call a stopped tunnel "running" forever, and every new
+// start would answer 409.
+const childRunning = (child) => child.exitCode === null && !child.signalCode;
+
 function tunnelStatus() {
   if (!tunnel) {
     return { running: false, mode: null, url: null, log: [], bundled: Boolean(bundledTunnelBin()) };
   }
-  const alive = tunnel.child.exitCode === null && !tunnel.failed;
+  const alive = childRunning(tunnel.child) && !tunnel.failed;
   return {
     running: alive,
     mode: tunnel.mode,
@@ -185,7 +190,7 @@ router.get('/tunnel', (req, res) => {
 
 router.post('/tunnel/quick', async (req, res, next) => {
   try {
-    if (tunnel && tunnel.child.exitCode === null) {
+    if (tunnel && childRunning(tunnel.child)) {
       return res.status(409).json({ error: 'A tunnel is already running', ...tunnelStatus() });
     }
     const bin = String((req.body || {}).bin || '').trim() || defaultTunnelBin();
@@ -200,7 +205,7 @@ router.post('/tunnel/quick', async (req, res, next) => {
 
 router.post('/tunnel/token', async (req, res, next) => {
   try {
-    if (tunnel && tunnel.child.exitCode === null) {
+    if (tunnel && childRunning(tunnel.child)) {
       return res.status(409).json({ error: 'A tunnel is already running', ...tunnelStatus() });
     }
     const token = String((req.body || {}).token || '').trim();
@@ -228,7 +233,7 @@ router.post('/tunnel/stop', (req, res) => {
       tunnel.timer = null;
     }
   }
-  if (!tunnel || tunnel.child.exitCode !== null) {
+  if (!tunnel || !childRunning(tunnel.child)) {
     return res.json({ ok: true, ...tunnelStatus() });
   }
   try {
