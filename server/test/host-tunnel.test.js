@@ -85,16 +85,25 @@ async function postTunnel(route, body) {
 // after each of them; the wait is bounded so a stuck child fails the test
 // instead of hanging the file.
 async function settleTunnel() {
-  await postTunnel('/api/host/tunnel/stop');
-  for (let i = 0; i < 20; i++) {
-    const json = (await getJson('/api/host/tunnel')).json;
+  let json = null;
+  for (let i = 0; i < 60; i++) {
+    // Re-issuing stop is cheap and idempotent. A child killed by the previous
+    // stop can report its exit only after that call returned, and that late
+    // exit may queue one more restart on whatever tunnel is current by then;
+    // stopping again clears it. The wait is bounded, so a stuck child still
+    // fails the test instead of hanging the file.
+    if (i % 10 === 0) await postTunnel('/api/host/tunnel/stop');
+    json = (await getJson('/api/host/tunnel')).json;
     // Settled means no restart is queued AND the previous child has actually
     // exited: stop() kills asynchronously, and starting while exitCode is still
     // null answers 409. The endpoint omits "restarting" when none is pending.
     if (json && !json.restarting && json.running === false) return;
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error('the tunnel never settled: restarting stayed truthy');
+  throw new Error(
+    'the tunnel never settled: ' +
+      JSON.stringify({ running: json?.running, restarting: json?.restarting, exitCode: json?.exitCode })
+  );
 }
 
 test('a tunnel that exits is restarted automatically, and stop cancels it', async () => {
