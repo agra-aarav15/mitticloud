@@ -935,21 +935,26 @@ export async function deleteApp(name) {
   stopApp(name);
   const dirAbs = path.join(APPS_DIR, name);
   // a dying child holds its cwd as an open handle on Windows — wait for the
-  // exit, then retry the removal; the registry row goes either way
+  // exit, then retry the removal; the registry row goes either way. A killed
+  // child has exitCode null with a signal set, so the exit code alone would
+  // keep the loop waiting for a process that is already gone.
   const state = live.get(name);
-  const deadline = Date.now() + 3000;
-  while (state && state.child && Date.now() < deadline) {
+  const childRunning = () => Boolean(state?.child) && state.child.exitCode === null && !state.child.signalCode;
+  const deadline = Date.now() + 5000;
+  while (childRunning() && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 100));
   }
   let folderRemoved = true;
-  for (let i = 0; i < 12; i++) {
+  // scrubbers and indexers can hold a freshly written folder for a few seconds
+  // on Windows; the loop leaves as soon as the delete succeeds
+  for (let i = 0; i < 40; i++) {
     try {
       fs.rmSync(dirAbs, { recursive: true, force: true });
       folderRemoved = true;
       break;
     } catch (err) {
       folderRemoved = false;
-      if (!['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(err.code) || i === 11) break;
+      if (!['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(err.code) || i === 39) break;
       await new Promise((r) => setTimeout(r, 250));
     }
   }
