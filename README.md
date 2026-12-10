@@ -13,7 +13,7 @@ small VPS. No subscriptions. No paid server. Your files stay where you put them.
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D_20-339933)
 ![APK](https://img.shields.io/badge/Android-APK-3DDC84)
-![Release](https://img.shields.io/badge/release-v0.20.2-orange)
+![Release](https://img.shields.io/badge/release-v0.20.3-orange)
 ![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 </div>
@@ -55,6 +55,11 @@ The web app and its APIs are open on your network — they need no token. The on
 Full walkthrough with battery settings: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.md).
 
 ---
+
+## What you get in v0.20.3
+
+- **"Stop" means stopped, and "on" means on.** Both buttons answered with the state from before the action had settled. Stopping a public tunnel returned `running: true` while `cloudflared` was still going, so the Host panel showed the link as up until its next poll (30 s). Enabling the SSH door returned `listening: false` for the ~400 ms the bind took. Stop now waits for the tunnel process to exit and enable waits for the door to listen — both bounded at 3 s, so a stuck child cannot hang the request — and each answers with what is actually true.
+- **Measured, not assumed.** On a Windows machine with a throwaway vault: a site served locally (200) and at a Cloudflare quick-tunnel URL (200, the page body arrived after ~6 s of tunnel warm-up); a real SSH client logged in, ran a command, stayed idle 90 s, and ran another command on the same session; `stop` answered `running: false` immediately and a fresh start answered 200. `npm test`: 219 tests / 215 pass / 0 fail / 4 skipped.
 
 ## What you get in v0.20.2
 

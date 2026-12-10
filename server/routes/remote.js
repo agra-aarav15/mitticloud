@@ -7,6 +7,7 @@ import net from 'node:net';
 
 import {
   startSsh,
+  sshListening,
   stopSsh,
   sshState,
   sshPort,
@@ -70,10 +71,12 @@ router.get('/ssh', async (req, res, next) => {
   }
 });
 
-router.post('/ssh/enable', (req, res, next) => {
+router.post('/ssh/enable', async (req, res, next) => {
   try {
     // LAN by default: a laptop on the same Wi-Fi must reach it. lan:false keeps it on loopback.
     startSsh({ host: req.body?.lan === false ? '127.0.0.1' : '0.0.0.0', port: sshPort() });
+    // Answer with the door's real state: the bind settles a moment after startSsh.
+    await sshListening();
     res.json({ ok: true, ...describe(sshState()) });
   } catch (err) {
     next(err);

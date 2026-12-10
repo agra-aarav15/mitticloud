@@ -129,6 +129,29 @@ function scheduleTunnelRestart() {
   tunnel.timer.unref?.();
 }
 
+/**
+ * Wait (bounded) for a cloudflared child to actually exit. `kill()` is a
+ * request, not a result: answering straight away reports `running: true` for a
+ * tunnel the user just stopped, and the panel polls once every 30 s.
+ */
+function whenChildExit(child, ms = 3000) {
+  if (!child || typeof child.once !== 'function' || child.exitCode !== null || child.signalCode) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      child.off('exit', done);
+      child.off('error', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    timer.unref?.();
+    child.once('exit', done);
+    child.once('error', done);
+  });
+}
+
 function startCloudflared(bin, args, mode, carry = null) {
   // The bin string becomes a process name — refuse anything process-like.
   // The bundled path is built from the APK's own native-library dir (Android
@@ -224,7 +247,7 @@ router.post('/tunnel/token', async (req, res, next) => {
   }
 });
 
-router.post('/tunnel/stop', (req, res) => {
+router.post('/tunnel/stop', async (req, res) => {
   if (tunnel) {
     // stop means stop: cancel any pending auto-restart so the link stays down
     tunnel.stopping = true;
@@ -241,6 +264,8 @@ router.post('/tunnel/stop', (req, res) => {
   } catch {
     // already gone
   }
+  // Answer once the process is gone, not while it is still on its way out.
+  await whenChildExit(tunnel.child);
   res.json({ ok: true, ...tunnelStatus() });
 });
 

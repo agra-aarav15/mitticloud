@@ -614,6 +614,28 @@ export function startSsh({ host = '127.0.0.1', port = sshPort() } = {}) {
   return state;
 }
 
+/**
+ * Resolve once the door is actually listening (or has failed to bind), bounded
+ * by `timeoutMs`. `startSsh` returns the state from before the bind settles, so
+ * a route that answers straight away reports `listening: false` for a door that
+ * is up a moment later — the panel then shows "off" until its next poll.
+ */
+export function sshListening(timeoutMs = 3000) {
+  if (!server || state.listening || state.error) return Promise.resolve(sshState());
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      server?.off('listening', done);
+      server?.off('error', done);
+      resolve(sshState());
+    };
+    const timer = setTimeout(done, timeoutMs);
+    timer.unref?.();
+    server.once('listening', done);
+    server.once('error', done);
+  });
+}
+
 export function stopSsh() {
   if (server) {
     server.close();

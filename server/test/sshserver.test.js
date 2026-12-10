@@ -173,6 +173,9 @@ test('POST /api/remote/ssh/enable starts it again and the SSH port answers', asy
   const { status, json } = await apiCall('POST', '/api/remote/ssh/enable', {});
   assert.equal(status, 200);
   assert.equal(json.enabled, true);
+  // The response itself must say the door is listening: the bind settles after
+  // startSsh returns, and the panel polls too rarely to correct a stale "off".
+  assert.equal(json.listening, true, 'the enable response reports a listening door');
   await new Promise((r) => setTimeout(r, 300));
   const r = await connect({ password: 'correct-horse-battery' });
   assert.equal(r.ok, true, r.error);
