@@ -20,6 +20,16 @@ small VPS. No subscriptions. No paid server. Your files stay where you put them.
 
 ---
 
+## What it does
+
+- **Photo vault and file server** — your files stay on your phone or VPS, no subscription.
+- **Website hosting** — serve static sites and live Node apps from the same device.
+- **Real SSH door** — shell access for plain SSH clients; SFTP is read-only.
+- **24/7 mode** — runs on an old Android phone with battery and Wi-Fi locks, or on a small VPS.
+- **Cloud Mode** — reach a phone behind NAT through a Cloudflare quick tunnel.
+
+---
+
 ## Install — pick one
 
 > **Note:** The web app and its APIs are open on your network — they need no token. The one secret is the SSH password (see the SSH note below).
