@@ -22,6 +22,8 @@ small VPS. No subscriptions. No paid server. Your files stay where you put them.
 
 ## Install — pick one
 
+> **Note:** The web app and its APIs are open on your network — they need no token. The one secret is the SSH password (see the SSH note below).
+
 ### 1 · Android APK (no commands)
 
 1. Open the [latest release](https://github.com/agra-aarav15/mitticloud/releases/latest) and download `MittiCloud-v*.apk`.
@@ -39,7 +41,6 @@ curl -fsSL https://raw.githubusercontent.com/agra-aarav15/mitticloud/main/script
 
 It installs Node 20, creates a `mitti` user, clones MittiCloud into `/opt/mitticloud`, and runs it as a systemd service that restarts on failure. Open `http://<your-server-ip>:7333`. Re-running the line is safe.
 
-The web app and its APIs are open on your network — they need no token. The one secret is the SSH password (see the SSH note below).
 
 ### 3 · Termux on an old phone
 
