@@ -9,6 +9,7 @@ import {
   fetchApps,
   createApp,
   uploadAppZip,
+  uploadSiteFiles,
   deployApp,
   appAction,
   fetchAppLogs,
@@ -17,22 +18,17 @@ import {
   exportApp,
   fetchDeepHealth
 } from '../api.js'
+import { buildStarterSiteFiles, pickStarterSiteName } from '../starterSite.js'
 import CodeEditor from './CodeEditor.jsx'
 import CfPublish from './CfPublish.jsx'
 import Tools from './Tools.jsx'
 import './HostPanel.css'
 
-// MittiHost — host static sites AND real Node apps from this phone, free.
-// One add flow (folder or ZIP, name auto-filled), a real LIVE moment, site
-// cards that open/share like links, app cards with logs/env/restart, and
-// every write is a plain fetch. Upload progress is inline text so
-// it stays visible while batches are in flight.
-
 const POLL_MS = 30000
 const APP_POLL_MS = 3000
 const NAME_RE = /^[a-z0-9-]{1,32}$/
 const BATCH_FILES = 100
-const BATCH_BYTES = 64 * 1024 * 1024 // one multipart request stays comfortably under body limits
+const BATCH_BYTES = 64 * 1024 * 1024
 
 async function j(res) {
   const d = await res.json().catch(() => ({}))
@@ -60,9 +56,6 @@ const uploadSiteZip = (name, file) => {
 
 const siteUsageReq = (name) => fetch('/api/sites/' + encodeURIComponent(name) + '/usage').then(j)
 
-// Multipart folder upload: each part's field name is the target path inside
-// the project, so deep folders and big files survive without base64 or a
-// per-file size cliff. Bounded per request so one stall cannot lose everything.
 async function uploadFolderMultipart(url, files, relOf, onProgress) {
   const batches = []
   let cur = []
@@ -88,24 +81,17 @@ async function uploadFolderMultipart(url, files, relOf, onProgress) {
   return done
 }
 
-// Inside the Android app the WebView cannot hand a folder with its structure
-// (webkitdirectory is desktop-only), so the app offers a native picker that
-// streams the tree itself and reports back through these window callbacks.
 const nativeHost = () => (window.MittiCloud && window.MittiCloud.pickFolder ? window.MittiCloud : null)
 
 const deleteSite = (name) =>
   fetch('/api/sites/' + encodeURIComponent(name), { method: 'DELETE' }).then(j)
 
-// webkitRelativePath minus the top-level folder name ("site/css/a.css" -> "css/a.css").
 function relPath(f) {
   const p = String(f.webkitRelativePath || f.name).replace(/\\/g, '/')
   const parts = p.split('/')
   return (parts.length > 1 ? parts.slice(1) : parts).join('/') || f.name
 }
 
-// The app's picker reports paths relative to the picked folder, top directory
-// included ("site/css/a.css"). Shape them like File objects so relPath,
-// detectKind and the size summaries all work unchanged.
 function normalizeNativeFiles(rep) {
   return (rep.files || []).map((f) => {
     const p = String(f.path || '').replace(/\\/g, '/')
@@ -113,12 +99,11 @@ function normalizeNativeFiles(rep) {
     return {
       webkitRelativePath: p,
       name: parts[parts.length - 1] || p,
-      size: Number(f.size) || 0,
+      size: Number(f.size) || 0
     }
   })
 }
 
-// "My Portfolio (v2)" -> "my-portfolio-v2" — a name the server accepts.
 function suggestName(raw) {
   const s = String(raw || '')
     .toLowerCase()
@@ -129,8 +114,6 @@ function suggestName(raw) {
   return s || 'my-site'
 }
 
-// A folder full of .js files at the root (or a package.json) is an app; a
-// folder with an index.html is a site. The chip stays editable either way.
 function detectKind(relPaths) {
   if (relPaths.some((p) => p === 'package.json')) return 'app'
   if (relPaths.some((p) => !p.includes('/') && p.endsWith('.js') && !p.endsWith('.config.js'))) return 'app'
@@ -138,16 +121,13 @@ function detectKind(relPaths) {
 }
 
 function siteUrl(name) {
-  return window.location.origin + '/s/' + name
+  return window.location.origin + '/s/' + name + '/'
 }
 
 function appUrl(port) {
   return 'http://' + window.location.hostname + ':' + port
 }
 
-// Human words for a dead site, mapped from what the deep health check saw:
-// a 404 means nothing answers at the root, any other HTTP status means the
-// server spoke, and a bare error string means we never reached it at all.
 function siteDiagnosis(h) {
   if (!h || h.up) return null
   if (h.status === 404) {
@@ -160,34 +140,34 @@ function siteDiagnosis(h) {
   return null
 }
 
-// The one word a row shows for an app: the deploy step while it is in progress
-// or failed, otherwise its run state. Plain words, no internal state names.
-function appStatusWord(app) {
+function appStatusInfo(app) {
   const step = app.deployStep || ''
-  if (step === 'waiting') return 'Waiting for the build before yours'
-  if (step === 'installing') return 'Installing'
-  if (step === 'building') return 'Building'
-  if (step === 'starting') return 'Starting'
-  if (step.startsWith('failed:')) return 'Failed at ' + step.slice(7)
-  if (app.state === 'running') return 'Live'
-  if (app.state === 'starting') return 'Starting'
-  if (app.state === 'crashed') return 'Crashed'
-  return 'Stopped'
+  if (step === 'waiting') return { label: 'Queued', tone: 'chip-warn' }
+  if (step === 'installing') return { label: 'Installing', tone: 'chip-accent' }
+  if (step === 'building') return { label: 'Building', tone: 'chip-accent' }
+  if (step === 'starting') return { label: 'Starting', tone: 'chip-accent' }
+  if (step.startsWith('failed:')) return { label: 'Failed at ' + step.slice(7), tone: 'chip-danger' }
+  if (app.state === 'running') return { label: 'Live', tone: 'chip-ok' }
+  if (app.state === 'starting') return { label: 'Starting', tone: 'chip-accent' }
+  if (app.state === 'crashed') return { label: 'Crashed', tone: 'chip-danger' }
+  return { label: 'Stopped', tone: '' }
 }
 
 export default function HostPanel() {
-  const [sites, setSites] = useState(null) // null = loading
+  const [sites, setSites] = useState(null)
   const [apps, setApps] = useState(null)
-  const [siteHealth, setSiteHealth] = useState({}) // name -> {up, status}
+  const [siteHealth, setSiteHealth] = useState({})
   const [usageByName, setUsageByName] = useState({})
 
   // add flow
   const [picked, setPicked] = useState(null) // {kind:'folder'|'zip', files?, file?, suggested}
-  const [nativePicked, setNativePicked] = useState(null) // {files:[{path,size}]} from the app's picker
+  const [nativePicked, setNativePicked] = useState(null)
   const [nameDraft, setNameDraft] = useState('')
   const [kind, setKind] = useState('site')
   const [publishing, setPublishing] = useState(false)
   const [progress, setProgress] = useState('')
+  const [confirmBuild, setConfirmBuild] = useState(null) // { appName, source }
+  const [draggingZip, setDraggingZip] = useState(false)
 
   // live moment
   const [live, setLive] = useState(null) // {kind, name, url}
@@ -199,15 +179,14 @@ export default function HostPanel() {
   const [openLogs, setOpenLogs] = useState(null)
   const [logs, setLogs] = useState([])
   const [editorFile, setEditorFile] = useState(null)
-  const [restartHint, setRestartHint] = useState(null) // app name needing restart
+  const [restartHint, setRestartHint] = useState(null)
 
   const mountedRef = useRef(true)
   const confirmTimerRef = useRef(null)
-  const updateInputRef = useRef(null) // {target: 'site'|'app', name}
+  const updateInputRef = useRef(null)
   const folderInputRef = useRef(null)
-  const nativeTargetRef = useRef(null) // card being updated when the app picker answers
-  const nativeDoneRef = useRef(null) // resolver for the app's upload report
-  const nameTouchedRef = useRef(false)
+  const nativeTargetRef = useRef(null)
+  const nativeDoneRef = useRef(null)
 
   const load = useCallback(async (withUsage = true) => {
     let list = []
@@ -248,10 +227,12 @@ export default function HostPanel() {
       const d = await fetchDeepHealth()
       if (!mountedRef.current) return
       const map = {}
-      for (const r of d.sites?.results || []) map[r.name] = { up: r.up, status: r.status, error: r.error, hint: r.hint }
+      for (const r of d.sites?.results || []) {
+        map[r.name] = { up: r.up, status: r.status, error: r.error, hint: r.hint }
+      }
       setSiteHealth(map)
     } catch {
-      /* the dots just stay dim */
+      /* ignore */
     }
   }, [])
 
@@ -276,7 +257,6 @@ export default function HostPanel() {
     }
   }, [load, loadHealth])
 
-  // live tail while an app card has its logs open (or is starting)
   useEffect(() => {
     if (!openLogs) return
     let alive = true
@@ -296,8 +276,6 @@ export default function HostPanel() {
     if (openLogs && !(apps || []).some((a) => a.name === openLogs)) setOpenLogs(null)
   }, [apps, openLogs])
 
-  // The app streams the picked tree itself and reports through these window
-  // callbacks; the promise resolves with the server's answer.
   const nativeUpload = (target, name) =>
     new Promise((resolve) => {
       nativeDoneRef.current = (json) => {
@@ -360,7 +338,6 @@ export default function HostPanel() {
         return
       }
       const suggested = suggestName(String(files[0].webkitRelativePath || '').split('/')[0])
-      nameTouchedRef.current = false
       setPicked(null)
       setNativePicked({ files })
       setNameDraft(suggested)
@@ -371,7 +348,7 @@ export default function HostPanel() {
         const p = JSON.parse(json)
         if (mountedRef.current) setProgress('Uploading ' + p.done + '/' + p.total)
       } catch {
-        /* a malformed progress line is not worth a toast */
+        /* ignore */
       }
     }
     window.onNativeUploadDone = (json) => {
@@ -387,7 +364,6 @@ export default function HostPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // --- add flow: pick -> confirm (auto name + kind chip) -> publish ---
   const setFolderInput = (el) => {
     if (el) el.webkitdirectory = true
   }
@@ -400,21 +376,25 @@ export default function HostPanel() {
       return
     }
     const suggested = suggestName(String(files[0].webkitRelativePath || files[0].name).split('/')[0])
-    nameTouchedRef.current = false
     setPicked({ kind: 'folder', files, suggested })
     setNameDraft(suggested)
     setKind(detectKind(files.map(relPath)))
+    setConfirmBuild(null)
+  }
+
+  const loadZipFile = (file) => {
+    if (!file) return
+    const suggested = suggestName(file.name)
+    setPicked({ kind: 'zip', file, suggested })
+    setNameDraft(suggested)
+    setKind('site')
+    setConfirmBuild(null)
   }
 
   const pickZip = (e) => {
     const file = (e.target.files || [])[0]
     e.target.value = ''
-    if (!file) return
-    const suggested = suggestName(file.name)
-    nameTouchedRef.current = false
-    setPicked({ kind: 'zip', file, suggested })
-    setNameDraft(suggested)
-    setKind('site') // most ZIPs are static exports; the chip is one tap away
+    loadZipFile(file)
   }
 
   const validName = () => {
@@ -428,20 +408,6 @@ export default function HostPanel() {
       return null
     }
     return n
-  }
-
-  const publish = async () => {
-    const siteName = validName()
-    const source = nativePicked ? { kind: 'native', files: nativePicked.files } : picked
-    if (!siteName || !source || publishing) return
-    setPublishing(true)
-    try {
-      if (kind === 'app') await publishApp(siteName, source)
-      else await publishSite(siteName, source)
-      setNativePicked(null)
-    } finally {
-      if (mountedRef.current) setPublishing(false)
-    }
   }
 
   const publishSite = async (siteName, source) => {
@@ -473,6 +439,7 @@ export default function HostPanel() {
       }
       setLive({ kind: 'site', name: siteName, url: siteUrl(siteName) })
       setPicked(null)
+      setNativePicked(null)
       setNameDraft('')
       await load(true)
       loadHealth()
@@ -483,13 +450,9 @@ export default function HostPanel() {
     }
   }
 
-  const publishApp = async (appName, source) => {
-    const hasPkg =
-      source.kind === 'zip' ? true : source.files.some((f) => relPath(f) === 'package.json')
-    if (hasPkg && !window.confirm('This takes a few minutes and warms the phone. Start?')) {
-      setProgress('')
-      return
-    }
+  const runPublishApp = async (appName, source, hasPkg) => {
+    setPublishing(true)
+    setConfirmBuild(null)
     setProgress('Creating ' + appName + '…')
     try {
       try {
@@ -518,16 +481,63 @@ export default function HostPanel() {
       setLive({ kind: 'app', name: appName, url: appUrl(r.port), port: r.port })
       toast((hasPkg ? 'Packages installed — a' : 'A') + 'pp is live', 'ok')
       setPicked(null)
+      setNativePicked(null)
       setNameDraft('')
       await load(false)
     } catch (err) {
       toast(err.message || 'Could not deploy the app', 'err')
     } finally {
-      if (mountedRef.current) setProgress('')
+      if (mountedRef.current) {
+        setPublishing(false)
+        setProgress('')
+      }
     }
   }
 
-  // --- update an existing card with a fresh folder/zip pick ---
+  const publish = async () => {
+    const siteName = validName()
+    const source = nativePicked ? { kind: 'native', files: nativePicked.files } : picked
+    if (!siteName || !source || publishing) return
+    if (kind === 'app') {
+      const hasPkg =
+        source.kind === 'zip' ? true : source.files.some((f) => relPath(f) === 'package.json')
+      if (hasPkg) {
+        setConfirmBuild({ appName: siteName, source, hasPkg })
+        return
+      }
+      await runPublishApp(siteName, source, false)
+    } else {
+      setPublishing(true)
+      try {
+        await publishSite(siteName, source)
+      } finally {
+        if (mountedRef.current) setPublishing(false)
+      }
+    }
+  }
+
+  const createStarterSite = async () => {
+    if (publishing) return
+    const name = pickStarterSiteName(sites || [])
+    setPublishing(true)
+    setProgress('Creating ' + name + '…')
+    try {
+      await createSite(name)
+      await uploadSiteFiles(name, buildStarterSiteFiles(name))
+      setLive({ kind: 'site', name, url: siteUrl(name) })
+      toast('Sample site "' + name + '" is live', 'ok')
+      await load(true)
+      loadHealth()
+    } catch (err) {
+      toast(err.message || 'Could not create sample site', 'err')
+    } finally {
+      if (mountedRef.current) {
+        setPublishing(false)
+        setProgress('')
+      }
+    }
+  }
+
   const askUpdate = (target, name) => {
     if (nativeHost()) {
       nativeTargetRef.current = { target, name }
@@ -588,14 +598,13 @@ export default function HostPanel() {
     }
   }
 
-  // --- card actions ---
   const copyUrl = async (url) => {
     const ok = await copyText(url)
     toast(ok ? 'Link copied' : "Couldn't copy — the link is " + url, ok ? 'ok' : 'info')
   }
 
   const shareUrl = async (url, name) => {
-    const r = await shareOrCopy(url, name + ' — live from my pocket cloud')
+    const r = await shareOrCopy(url, name + ' — live from MittiCloud')
     if (r === 'copied') toast('Copied — paste it anywhere', 'ok')
     else if (r === 'failed') toast("Couldn't copy — the link is " + url, 'info')
   }
@@ -603,7 +612,7 @@ export default function HostPanel() {
   const askRemove = (name) => {
     clearTimeout(confirmTimerRef.current)
     setConfirmName(name)
-    confirmTimerRef.current = setTimeout(() => setConfirmName(null), 3500)
+    confirmTimerRef.current = setTimeout(() => setConfirmName(null), 4000)
   }
 
   const removeSite = async (site) => {
@@ -635,22 +644,9 @@ export default function HostPanel() {
       }
       await load(false)
     } catch (err) {
-      if (err && err.status === 507 && err.message.includes('Start anyway')) {
-        // surfaced by the Start button's own confirm path
-      }
       toast(err.message || 'That did not work', 'err')
     } finally {
       if (mountedRef.current) setBusyName(null)
-    }
-  }
-
-  const startAppConfirm = async (app) => {
-    // a stopped-for-a-reason app starts straight; the RAM guard lives server-side
-    // and its message offers "start anyway" — mirror it here for one tap
-    try {
-      await appAct(app, 'start')
-    } catch {
-      /* appAct already toasted */
     }
   }
 
@@ -709,45 +705,47 @@ export default function HostPanel() {
     }
   }
 
-  const sitesList = sites
-  const appsList = apps
-
   return (
     <div className="hs-panel">
-      <div className="hs-toolbar">
+      <div className="page-head">
         <div>
-          <div className="hs-title">MittiHost</div>
-          <div className="hs-subtitle muted">Put a project online, from this phone.</div>
+          <h1 className="page-title">MittiHost</h1>
+          <p className="page-sub">
+            Host static websites at /s/&lt;name&gt; or live Node.js &amp; custom backend apps directly from this device.
+          </p>
         </div>
       </div>
 
       {live && (
-        <section className="hs-live glass" aria-label="Publish result">
+        <section className="hs-live card" aria-label="Publish result">
           <div className="hs-live-dot" aria-hidden="true" />
           <div className="hs-live-text">
             <div className="hs-live-title">
               {live.name} is live{live.kind === 'app' ? ' — and running' : ''}.
             </div>
-            {live.url && <div className="hs-live-url">{live.url}</div>}
-            {!live.url && <div className="hs-live-url muted">Open the app card below for its link.</div>}
+            {live.url ? (
+              <div className="hs-live-url">{live.url}</div>
+            ) : (
+              <div className="hs-live-url muted">Open the app card below for its link.</div>
+            )}
           </div>
           <div className="hs-live-actions">
             {live.url && (
-              <a className="btn btn-primary" href={live.url} target="_blank" rel="noreferrer">
-                Open <Icon name="arrowUp" size={14} />
+              <a className="btn btn-sm btn-primary" href={live.url} target="_blank" rel="noreferrer">
+                Open <Icon name="external" size={13} />
               </a>
             )}
             {live.url && (
-              <button className="btn" onClick={() => copyUrl(live.url)}>
-                <Icon name="copy" size={14} /> Copy
+              <button className="btn btn-sm" onClick={() => copyUrl(live.url)}>
+                <Icon name="copy" size={13} /> Copy
               </button>
             )}
             {live.url && (
-              <button className="btn" onClick={() => shareUrl(live.url, live.name)}>
-                <Icon name="share" size={14} /> Share
+              <button className="btn btn-sm" onClick={() => shareUrl(live.url, live.name)}>
+                <Icon name="share" size={13} /> Share
               </button>
             )}
-            <button className="btn" onClick={() => setLive(null)}>
+            <button className="btn btn-sm" onClick={() => setLive(null)}>
               Done
             </button>
           </div>
@@ -756,76 +754,154 @@ export default function HostPanel() {
 
       <section className="hs-block">
         <div className="hs-label muted">Add a project</div>
-        <div className="hs-form glass">
+        <div
+          className={'hs-form card' + (draggingZip ? ' drop-active' : '')}
+          onDragOver={(e) => {
+            e.preventDefault()
+            if (!draggingZip) setDraggingZip(true)
+          }}
+          onDragLeave={(e) => {
+            if (e.currentTarget === e.target) setDraggingZip(false)
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDraggingZip(false)
+            const files = Array.from((e.dataTransfer && e.dataTransfer.files) || [])
+            const zip = files.find((f) => f.name.toLowerCase().endsWith('.zip'))
+            if (zip) loadZipFile(zip)
+            else if (files.length) toast('Drop a .zip archive, or use Choose a folder.', 'info')
+          }}
+        >
           {!picked && !nativePicked ? (
-            <div className="hs-form-row">
-              <button
-                className="btn btn-primary"
-                disabled={publishing}
-                onClick={() => {
-                  if (nativeHost()) nativeHost().pickFolder()
-                  else if (folderInputRef.current) folderInputRef.current.click()
-                }}
-              >
-                <Icon name="upload" size={15} />
-                Choose a folder
-              </button>
-              <input
-                ref={(el) => {
-                  folderInputRef.current = el
-                  setFolderInput(el)
-                }}
-                type="file"
-                className="hs-file"
-                onChange={pickFolder}
-                multiple
-                disabled={publishing}
-                aria-label="Choose a folder to host"
-                tabIndex={-1}
-              />
-              <label className="btn hs-pick">
-                <Icon name="file" size={15} />
-                Upload a ZIP
+            <>
+              <div className="hs-form-row">
+                <button
+                  className="btn btn-primary"
+                  disabled={publishing}
+                  onClick={() => {
+                    if (nativeHost()) nativeHost().pickFolder()
+                    else if (folderInputRef.current) folderInputRef.current.click()
+                  }}
+                >
+                  <Icon name="upload" size={15} />
+                  Choose a folder
+                </button>
                 <input
+                  ref={(el) => {
+                    folderInputRef.current = el
+                    setFolderInput(el)
+                  }}
                   type="file"
                   className="hs-file"
-                  accept=".zip,application/zip,application/x-zip-compressed"
-                  onChange={pickZip}
+                  onChange={pickFolder}
+                  multiple
                   disabled={publishing}
-                  aria-label="Choose a ZIP file to host"
+                  aria-label="Choose a folder to host"
+                  tabIndex={-1}
                 />
-              </label>
-              <span className="hs-form-hint muted">
-                Any folder works. Websites in every language host as they are; a folder with a
-                package.json (Next.js, Express, any Node project) runs as a live app with a real
-                backend.
-              </span>
-            </div>
+                <label className="btn hs-pick">
+                  <Icon name="file" size={15} />
+                  Upload a ZIP
+                  <input
+                    type="file"
+                    className="hs-file"
+                    accept=".zip,application/zip,application/x-zip-compressed"
+                    onChange={pickZip}
+                    disabled={publishing}
+                    aria-label="Choose a ZIP file to host"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={publishing}
+                  onClick={createStarterSite}
+                  title="Creates a clean sample page so you can test MittiHost in one click"
+                >
+                  <Icon name="bolt" size={15} />
+                  Create sample site
+                </button>
+              </div>
+              <p className="hs-form-hint muted">
+                Any folder or ZIP works. Static websites serve HTML/CSS/JS/media immediately; projects
+                with a <code>package.json</code> (Next.js, Express, Node) install, build, and run
+                as live backend apps.
+              </p>
+            </>
           ) : (
             <div className="hs-confirm">
               <div className="hs-confirm-row">
                 <input
-                  className="hs-input"
+                  className="input hs-input"
                   value={nameDraft}
                   onChange={(e) => setNameDraft(e.target.value.toLowerCase())}
-                  placeholder="name"
-                  aria-label="Name"
+                  placeholder="project-name"
+                  aria-label="Project name"
                   maxLength={32}
                   autoCapitalize="off"
                   autoComplete="off"
                   spellCheck={false}
                   disabled={publishing}
                 />
-                <span className="hs-kind-note muted">
-                  {kind === 'app'
-                    ? 'Detected: a project that runs on the phone (Node.js backend). It installs and builds itself.'
-                    : 'Detected: a website. Every file type hosts — HTML, CSS, JS, images, fonts, video.'}
-                </span>
+                <div className="hs-kind" role="group" aria-label="Project type">
+                  <button
+                    type="button"
+                    className={'hs-kind-btn' + (kind === 'site' ? ' on' : '')}
+                    onClick={() => setKind('site')}
+                    disabled={publishing}
+                  >
+                    <Icon name="globe" size={14} /> Static site
+                  </button>
+                  <button
+                    type="button"
+                    className={'hs-kind-btn' + (kind === 'app' ? ' on' : '')}
+                    onClick={() => setKind('app')}
+                    disabled={publishing}
+                  >
+                    <Icon name="terminal" size={14} /> Live backend app
+                  </button>
+                </div>
               </div>
+
+              <span className="hs-form-hint muted">
+                {kind === 'app'
+                  ? 'Runs as a Node.js or custom backend app on its own port (installs & builds if package.json exists).'
+                  : 'Serves static HTML, CSS, JS, images, and media under /s/' + (nameDraft.trim() || 'name') + '/.'}
+              </span>
+
+              {confirmBuild && (
+                <div className="confirm-bar" role="alert">
+                  <span>
+                    Installing dependencies and building <b>{confirmBuild.appName}</b> can take a
+                    few minutes on a phone. Start build?
+                  </span>
+                  <div className="confirm-bar-actions">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setConfirmBuild(null)}
+                      disabled={publishing}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() =>
+                        runPublishApp(confirmBuild.appName, confirmBuild.source, confirmBuild.hasPkg)
+                      }
+                      disabled={publishing}
+                    >
+                      Start build &amp; deploy
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="hs-confirm-row">
                 <button className="btn btn-primary" disabled={publishing} onClick={publish}>
                   {publishing && <span className="spin" aria-hidden="true" />}
-                  {publishing ? 'Adding...' : 'Add project'}
+                  {publishing ? 'Publishing…' : 'Publish project'}
                 </button>
                 <button
                   className="btn"
@@ -833,6 +909,7 @@ export default function HostPanel() {
                     setPicked(null)
                     setNativePicked(null)
                     setNameDraft('')
+                    setConfirmBuild(null)
                   }}
                   disabled={publishing}
                 >
@@ -857,7 +934,6 @@ export default function HostPanel() {
         </div>
       </section>
 
-      {/* hidden inputs for the per-card Update buttons */}
       <input
         id="site-update-input"
         ref={setFolderInput}
@@ -881,8 +957,8 @@ export default function HostPanel() {
 
       <section className="hs-block stag">
         <div className="hs-label muted">Your projects</div>
-        {sitesList === null || appsList === null ? (
-          <div className="hs-card glass" aria-hidden="true">
+        {sites === null || apps === null ? (
+          <div className="hs-card card" aria-hidden="true">
             {[0, 1].map((i) => (
               <div key={i} className="hs-sk-row">
                 <div className="skeleton hs-sk-line" style={{ width: i === 0 ? 160 : 120 }} />
@@ -890,15 +966,22 @@ export default function HostPanel() {
               </div>
             ))}
           </div>
-        ) : sitesList.length === 0 && appsList.length === 0 ? (
+        ) : sites.length === 0 && apps.length === 0 ? (
           <div className="empty">
-            <div className="btn iconbtn" aria-hidden="true">
+            <div className="empty-icon" aria-hidden="true">
               <Icon name="globe" size={22} />
             </div>
-            Host your first website. Pick a folder — it is live in seconds, on this phone, free.
+            <div className="empty-title">No hosted sites or apps yet</div>
+            <div className="empty-sub">
+              Choose any project folder, upload a ZIP, or click Create sample site above to put a
+              website live in seconds.
+            </div>
+            <button className="btn btn-primary" onClick={createStarterSite} disabled={publishing}>
+              <Icon name="bolt" size={15} /> Create sample site
+            </button>
           </div>
         ) : (
-          sitesList.map((site) => {
+          sites.map((site) => {
             const u = usageByName[site.name]
             const files = u && typeof u.files === 'number' ? u.files : site.fileCount
             const bytes = u && typeof u.bytes === 'number' ? u.bytes : site.bytes
@@ -906,20 +989,24 @@ export default function HostPanel() {
             const diag = (h && h.hint) || siteDiagnosis(h)
             const url = siteUrl(site.name)
             return (
-              <section key={site.name} className="hs-card glass">
+              <section key={site.name} className="hs-card card">
                 <div className="hs-card-head">
                   <div className="hs-card-title">
-                    <span className={'hs-dot' + (h ? (h.up ? ' is-live' : ' is-dead') : '')} aria-hidden="true" />
+                    <span
+                      className={'hs-dot' + (h ? (h.up ? ' is-live' : ' is-dead') : '')}
+                      aria-hidden="true"
+                    />
                     <span className="hs-name">{site.name}</span>
+                    <span className="chip chip-ok">Static site</span>
                     <span className="chip">
                       {files} {files === 1 ? 'file' : 'files'}
                     </span>
                     <span className="chip">{humanizeBytes(bytes)}</span>
-                    {h && !h.up && <span className="chip chip-warn">HTTP {h.status || 'down'}</span>}
+                    {h && !h.up && <span className="chip chip-danger">HTTP {h.status || 'down'}</span>}
                   </div>
                   <div className="hs-card-actions">
                     <button
-                      className="btn"
+                      className="btn btn-sm"
                       onClick={() => askUpdate('site', site.name)}
                       disabled={busyName === site.name}
                       title="Upload a fresh folder over this site"
@@ -928,11 +1015,11 @@ export default function HostPanel() {
                     </button>
                     {confirmName === site.name ? (
                       <button
-                        className="btn btn-danger hs-sure"
+                        className="btn btn-sm btn-danger"
                         onClick={() => removeSite(site)}
                         disabled={busyName === site.name}
                       >
-                        Sure?
+                        Confirm delete
                       </button>
                     ) : (
                       <button
@@ -959,13 +1046,11 @@ export default function HostPanel() {
                     <Icon name="share" size={14} />
                   </button>
                   <button
-                    className="btn iconbtn"
+                    className="btn btn-sm"
                     onClick={() => setPreviewSite(previewSite === site.name ? null : site.name)}
-                    aria-label="Preview"
                     aria-expanded={previewSite === site.name}
-                    title="Preview"
                   >
-                    <Icon name="eye" size={14} />
+                    <Icon name="eye" size={14} /> {previewSite === site.name ? 'Hide preview' : 'Preview'}
                   </button>
                 </div>
                 <div className={'xwrap' + (previewSite === site.name ? ' open' : '')}>
@@ -983,13 +1068,15 @@ export default function HostPanel() {
             )
           })
         )}
-        {appsList === null ? null : (
-          appsList.map((app) => {
+
+        {apps &&
+          apps.map((app) => {
             const url = app.port ? appUrl(app.port) : null
             const isRunning = app.state === 'running'
             const isStarting = app.state === 'starting'
+            const stInfo = appStatusInfo(app)
             return (
-              <section key={app.name} className="hs-card glass" aria-label={'App ' + app.name}>
+              <section key={app.name} className="hs-card card" aria-label={'App ' + app.name}>
                 <div className="hs-card-head">
                   <div className="hs-card-title">
                     <span
@@ -997,9 +1084,7 @@ export default function HostPanel() {
                       aria-hidden="true"
                     />
                     <span className="hs-name">{app.name}</span>
-                    <span className={'chip ' + (isRunning ? 'chip-ok' : app.state === 'crashed' || (app.deployStep || '').startsWith('failed') ? 'chip-warn' : '')}>
-                      {appStatusWord(app)}
-                    </span>
+                    <span className={'chip ' + stInfo.tone}>{stInfo.label}</span>
                     <span className="chip">{app.ramMB != null ? app.ramMB + ' MB' : 'ram —'}</span>
                     <span className="chip">
                       {app.fileCount} {app.fileCount === 1 ? 'file' : 'files'}
@@ -1015,7 +1100,7 @@ export default function HostPanel() {
                   <div className="hs-card-actions">
                     {isRunning || isStarting ? (
                       <button
-                        className="btn"
+                        className="btn btn-sm"
                         onClick={() => appAct(app, 'stop')}
                         disabled={busyName === app.name + ':stop'}
                       >
@@ -1023,15 +1108,15 @@ export default function HostPanel() {
                       </button>
                     ) : (
                       <button
-                        className="btn btn-primary"
-                        onClick={() => startAppConfirm(app)}
+                        className="btn btn-sm btn-primary"
+                        onClick={() => appAct(app, 'start')}
                         disabled={busyName === app.name + ':start'}
                       >
                         <Icon name="play" size={13} /> Start
                       </button>
                     )}
                     <button
-                      className={'btn' + (restartHint && restartHint[app.name] ? ' hs-restart-pulse' : '')}
+                      className={'btn btn-sm' + (restartHint && restartHint[app.name] ? ' hs-restart-pulse' : '')}
                       onClick={() => appAct(app, 'restart')}
                       disabled={busyName === app.name + ':restart' || app.state === 'stopped'}
                       title={app.state === 'stopped' ? 'Start it first' : 'Restart the process'}
@@ -1039,15 +1124,19 @@ export default function HostPanel() {
                       <Icon name="refresh" size={13} /> Restart
                     </button>
                     <button
-                      className="btn"
+                      className="btn btn-sm"
                       onClick={() => askUpdate('app', app.name)}
                       disabled={busyName === app.name}
                     >
                       <Icon name="upload" size={13} /> Update
                     </button>
                     {confirmName === app.name ? (
-                      <button className="btn btn-danger hs-sure" onClick={() => removeApp(app)} disabled={busyName === app.name}>
-                        Sure?
+                      <button
+                        className="btn btn-sm btn-danger"
+                        onClick={() => removeApp(app)}
+                        disabled={busyName === app.name}
+                      >
+                        Confirm delete
                       </button>
                     ) : (
                       <button
@@ -1081,14 +1170,14 @@ export default function HostPanel() {
                 </div>
                 <div className="hs-btnrow">
                   <button
-                    className="btn"
+                    className="btn btn-sm"
                     onClick={() => setEditorFile('apps/' + app.name + '/' + (app.entry || 'index.js'))}
                     title={'Edit ' + (app.entry || 'index.js')}
                   >
                     <Icon name="code" size={13} /> Edit code
                   </button>
                   <button
-                    className="btn"
+                    className="btn btn-sm"
                     onClick={() => {
                       setOpenLogs(openLogs === app.name ? null : app.name)
                       setLogs([])
@@ -1097,14 +1186,14 @@ export default function HostPanel() {
                   >
                     <Icon name="file" size={13} /> {openLogs === app.name ? 'Hide logs' : 'Logs'}
                   </button>
-                  <button className="btn" onClick={() => doExport(app)} disabled={busyName === app.name + ':export'}>
+                  <button className="btn btn-sm" onClick={() => doExport(app)} disabled={busyName === app.name + ':export'}>
                     <Icon name="download" size={13} /> Export
                   </button>
                   <AppEnv app={app} busy={busyName === app.name + ':env'} onSave={saveEnv} />
                   <AppRun app={app} busy={busyName === app.name + ':run'} onSave={saveRun} />
                 </div>
                 {restartHint && restartHint[app.name] && (
-                  <div className="hs-restart-note muted">
+                  <div className="hs-restart-note">
                     Code saved — hit Restart to serve the new version.
                   </div>
                 )}
@@ -1121,17 +1210,16 @@ export default function HostPanel() {
                 </div>
                 <div className="hs-meta">
                   <span className="muted">
-                    Running server — Cloudflare Pages can only host static files. For a public link, use the
-                    tunnel under Tools below. Added {timeAgo(app.createdAt)}.
+                    Backend server · for a public internet URL, enable the Cloudflare tunnel below. Added{' '}
+                    {timeAgo(app.createdAt)}.
                   </span>
                 </div>
               </section>
             )
-          })
-        )}
+          })}
       </section>
 
-      <Tools sites={sitesList === null ? [] : sitesList} />
+      <Tools sites={sites === null ? [] : sites} />
 
       {editorFile && (
         <CodeEditor
@@ -1150,7 +1238,6 @@ export default function HostPanel() {
   )
 }
 
-// --- per-app env editor (key/value rows, saved as a whole) ---
 function AppEnv({ app, busy, onSave }) {
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState([])
@@ -1162,7 +1249,7 @@ function AppEnv({ app, busy, onSave }) {
   }, [open, app.env])
   return (
     <div className={'hs-env' + (open ? ' open' : '')}>
-      <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="lock" size={13} /> Env
       </button>
       <div className={'xwrap' + (open ? ' open' : '')}>
@@ -1171,6 +1258,7 @@ function AppEnv({ app, busy, onSave }) {
             {rows.map((row, i) => (
               <div key={i} className="hs-env-row">
                 <input
+                  className="input"
                   placeholder="NAME"
                   value={row.k}
                   onChange={(e) =>
@@ -1181,6 +1269,7 @@ function AppEnv({ app, busy, onSave }) {
                   autoCapitalize="off"
                 />
                 <input
+                  className="input"
                   placeholder="value"
                   value={row.v}
                   onChange={(e) =>
@@ -1200,11 +1289,11 @@ function AppEnv({ app, busy, onSave }) {
               </div>
             ))}
             <div className="hs-env-actions">
-              <button className="btn" onClick={() => setRows((cur) => [...cur, { k: '', v: '' }])}>
+              <button className="btn btn-sm" onClick={() => setRows((cur) => [...cur, { k: '', v: '' }])}>
                 <Icon name="plus" size={13} /> Add
               </button>
               <button
-                className="btn btn-primary"
+                className="btn btn-sm btn-primary"
                 disabled={busy}
                 onClick={() => {
                   const env = {}
@@ -1218,7 +1307,7 @@ function AppEnv({ app, busy, onSave }) {
                 Save env
               </button>
             </div>
-            <span className="muted hs-env-note">Reach the app as process.env.NAME — restart to apply.</span>
+            <span className="muted hs-env-note">Available as process.env.NAME — restart to apply.</span>
           </div>
         </div>
       </div>
@@ -1226,7 +1315,6 @@ function AppEnv({ app, busy, onSave }) {
   )
 }
 
-// --- per-app run settings: the commands that install and start it (any language) ---
 function AppRun({ app, busy, onSave }) {
   const [open, setOpen] = useState(false)
   const [startCmd, setStartCmd] = useState('')
@@ -1239,8 +1327,8 @@ function AppRun({ app, busy, onSave }) {
   }, [open, app.startCommand, app.installCommand])
   return (
     <div className={'hs-env' + (open ? ' open' : '')}>
-      <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="code" size={13} /> Run
+      <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="terminal" size={13} /> Run
       </button>
       <div className={'xwrap' + (open ? ' open' : '')}>
         <div>
@@ -1250,6 +1338,7 @@ function AppRun({ app, busy, onSave }) {
             </label>
             <input
               id={'run-start-' + app.name}
+              className="input"
               placeholder="python app.py · php -S 0.0.0.0:%PORT% · node server.js"
               value={startCmd}
               onChange={(e) => setStartCmd(e.target.value)}
@@ -1261,6 +1350,7 @@ function AppRun({ app, busy, onSave }) {
             </label>
             <input
               id={'run-install-' + app.name}
+              className="input"
               placeholder="pip install -r requirements.txt"
               value={installCmd}
               onChange={(e) => setInstallCmd(e.target.value)}
@@ -1269,7 +1359,7 @@ function AppRun({ app, busy, onSave }) {
             />
             <div className="hs-env-actions">
               <button
-                className="btn btn-primary"
+                className="btn btn-sm btn-primary"
                 disabled={busy}
                 onClick={() => {
                   onSave(app, { startCommand: startCmd.trim(), installCommand: installCmd.trim() })
@@ -1280,9 +1370,8 @@ function AppRun({ app, busy, onSave }) {
               </button>
             </div>
             <span className="muted hs-env-note">
-              Runs in the app folder with PORT set — any language this device can execute. On
-              Windows use %PORT% inside the command; elsewhere $PORT. Leave both empty for the
-              automatic Node detection. Restart to apply.
+              Runs in the app folder with PORT set. On Windows use %PORT%; on Linux/Android use
+              $PORT. Leave blank for auto Node detection.
             </span>
           </div>
         </div>

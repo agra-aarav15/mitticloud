@@ -1,26 +1,25 @@
-/* CodeEditor — one monochrome surface for code, from Files or a hosted app. */
+/* CodeEditor — theme-aware code/text editor modal. */
 
 .ce-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 70;
-  background: rgba(0, 0, 0, 0.62);
+  z-index: 80;
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: stretch;
   justify-content: center;
-  padding: 28px clamp(12px, 4vw, 48px);
-  animation: ce-fade var(--t-fast) ease;
+  padding: 24px clamp(12px, 4vw, 44px);
 }
 
 .ce {
   width: min(980px, 100%);
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
   overflow: hidden;
-  background: #0f0f0f;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  animation: ce-rise 0.18s ease both;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-lg);
 }
 
 .ce-head {
@@ -28,17 +27,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--line);
 }
 
 .ce-path {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 13px;
-  color: #fafafa;
+  font-weight: 600;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -52,6 +52,10 @@
   flex-shrink: 0;
 }
 
+.ce-confirm {
+  margin: 10px 14px 0;
+}
+
 .ce-area {
   flex: 1;
   min-height: 0;
@@ -59,19 +63,15 @@
   resize: none;
   border: 0;
   outline: none;
-  background: transparent;
-  color: #e5e5e5;
-  caret-color: #fafafa;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--code-bg);
+  color: var(--text);
+  caret-color: var(--accent);
+  font-family: var(--mono);
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.6;
   padding: 16px;
   white-space: pre;
   overflow: auto;
-}
-
-.ce-area::selection {
-  background: rgba(255, 255, 255, 0.16);
 }
 
 .ce-loading {
@@ -94,7 +94,7 @@
   gap: 14px;
   align-items: center;
   justify-content: center;
-  color: #a3a3a3;
+  color: var(--muted);
   font-size: 14px;
   padding: 24px;
   text-align: center;
@@ -104,26 +104,9 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 8px 15px;
+  border-top: 1px solid var(--line);
   font-size: 12px;
-}
-
-@keyframes ce-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes ce-fade {
-  from {
-    opacity: 0;
-  }
 }
 
 @media (max-width: 760px) {

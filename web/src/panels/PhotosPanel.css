@@ -1,9 +1,35 @@
-/* PhotosPanel — panel-specific styles. Shared tokens/classes live in tokens.css. */
+/* PhotosPanel — filter tabs, drag & drop, tile controls, and lightbox viewer. */
 
 .ph-panel {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  border-radius: var(--radius);
+  transition: background var(--t-fast);
+}
+
+.ph-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.ph-seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.ph-seg-btn.is-on {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .ph-toolbar {
@@ -12,71 +38,27 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  min-height: 42px;
+  padding: 12px 14px;
 }
 .ph-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
-.ph-count {
-  font-size: 12.5px;
+.ph-drop-hint {
+  font-size: 12px;
 }
-
-/* Upload progress text (one request per photo) */
 .ph-progress {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-family: var(--mono);
   font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-/* Lock token bar (shown when a write needs the access token) */
-.ph-token-label {
-  flex: 1;
-  min-width: 150px;
-}
-.ph-token-input {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: var(--text);
-  border-radius: 9px;
-  padding: 7px 10px;
-  font-family: inherit;
-  font-size: 13px;
-  width: 170px;
-}
-.ph-token-input:focus-visible {
-  outline: 2px solid #fafafa;
-  outline-offset: 1px;
-}
-.ph-token-btn {
-  min-height: 34px;
-  padding: 6px 12px;
-  font-size: 12.5px;
-}
-
-/* Inline border spinner (button shows it while uploading) */
-.ph-spinner {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  border-top-color: #fff;
-  animation: ph-spin 0.7s linear infinite;
-}
-@keyframes ph-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Grid */
 .ph-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
   gap: 12px;
 }
 
@@ -85,82 +67,69 @@
   padding: 0;
   overflow: hidden;
   min-width: 0;
-  transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+  cursor: pointer;
+  transition: transform var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
 }
 .ph-tile:hover {
   transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-md);
 }
 
 .ph-media {
   position: relative;
   aspect-ratio: 1 / 1;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-2);
 }
 .ph-media img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.3s ease;
+  transition: transform 0.28s var(--ease);
 }
 .ph-tile:hover .ph-media img {
   transform: scale(1.03);
 }
 
-/* Delete button revealed on hover / keyboard focus */
-.ph-del {
+.ph-del,
+.ph-del-confirm {
   position: absolute;
   top: 8px;
   right: 8px;
   opacity: 0;
   transform: translateY(-2px);
-  transition: opacity 0.18s, transform 0.18s;
-  background: rgba(10, 10, 10, 0.65);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  transition: opacity var(--t-fast), transform var(--t-fast);
+}
+.ph-del-confirm {
+  opacity: 1;
+  transform: none;
 }
 .ph-tile:hover .ph-del,
 .ph-tile:focus-within .ph-del {
   opacity: 1;
   transform: none;
 }
-/* touch devices have no hover — the controls must simply be there */
-@media (hover: none) {
-  .ph-del,
-  .ph-star {
-    opacity: 0.55;
-    transform: none;
-  }
-  .ph-star.is-fav {
-    opacity: 1;
-  }
-}
 
-/* Favorite star: top-left twin of the delete button; filled when favorite.
-   CSS fill overrides the icon's fill="none" presentation attribute. */
 .ph-star {
   position: absolute;
   top: 8px;
   left: 8px;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(10, 10, 10, 0.65);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: #e5e5e5;
-  font-family: inherit;
+  background: rgba(17, 17, 16, 0.7);
+  color: #f5f3ee;
   cursor: pointer;
   opacity: 0;
   transform: translateY(-2px);
-  transition: opacity 0.18s, transform 0.18s;
+  transition: opacity var(--t-fast), transform var(--t-fast), border-color var(--t-fast), color var(--t-fast);
 }
 .ph-tile:hover .ph-star,
 .ph-tile:focus-within .ph-star,
@@ -168,22 +137,27 @@
   opacity: 1;
   transform: none;
 }
-.ph-star:hover {
-  border-color: rgba(255, 255, 255, 0.4);
-}
-.ph-star:focus-visible {
-  outline: 2px solid #fafafa;
-  outline-offset: 1px;
+.ph-star.is-fav {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.55);
 }
 .ph-star.is-fav svg {
   fill: currentColor;
+}
+
+@media (hover: none) {
+  .ph-del,
+  .ph-star {
+    opacity: 0.85;
+    transform: none;
+  }
 }
 
 .ph-meta {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
+  padding: 9px 11px;
   min-width: 0;
 }
 .ph-name {
@@ -195,31 +169,25 @@
 }
 .ph-size {
   font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Selective deletion: bulk bar above the grid, checkbox on every tile */
 .ph-selectbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.04);
+  padding: 10px 14px;
 }
 .ph-sel-count {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.ph-selecting .ph-tile {
-  cursor: pointer;
-}
 .ph-tile.is-sel {
-  border-color: #fafafa;
-  box-shadow: 0 0 0 1px #fafafa;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 .ph-sel {
   position: absolute;
@@ -232,62 +200,121 @@
   align-items: center;
   justify-content: center;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(10, 10, 10, 0.65);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: transparent; /* empty box until picked; the check appears on select */
-  font-family: inherit;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  background: rgba(17, 17, 16, 0.65);
+  color: transparent;
   cursor: pointer;
 }
 .ph-sel.is-sel {
-  background: #fafafa;
-  border-color: #fafafa;
-  color: #0a0a0a;
-}
-.ph-sel:focus-visible {
-  outline: 2px solid #fafafa;
-  outline-offset: 1px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
-/* Skeleton tile */
 .ph-sk {
   aspect-ratio: 1 / 1;
-  border-radius: var(--radius);
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+  border-radius: 0;
 }
 
-/* --- the empty vault as a designed moment, not a blank box --- */
-.ph-empty {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 54px 20px 50px;
+/* Lightbox modal */
+.ph-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.ph-lb-card {
+  width: min(920px, 100%);
+  max-height: 90vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+.ph-lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ph-lb-title-wrap {
+  min-width: 0;
+}
+.ph-lb-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-lb-sub {
+  font-size: 12px;
+}
+.ph-lb-actions {
+  display: flex;
   align-items: center;
   gap: 8px;
-  text-align: center;
+  flex-wrap: wrap;
 }
-.ph-empty-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #ffffff, #d4d4d4);
-  color: #0a0a0a;
+.ph-lb-actions .chip-accent svg {
+  fill: currentColor;
+}
+.ph-lb-stage {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  background: var(--code-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+}
+.ph-lb-stage img {
+  max-width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.ph-lb-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
   display: grid;
   place-items: center;
-  box-shadow: 0 6px 24px rgba(255, 255, 255, 0.12);
-  margin-bottom: 6px;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
 }
-.ph-empty-title {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.ph-lb-nav.is-prev {
+  left: 12px;
 }
-.ph-empty-sub {
-  max-width: 400px;
-  font-size: 13px;
-  line-height: 1.55;
-  margin-bottom: 10px;
+.ph-lb-nav.is-next {
+  right: 12px;
+}
+
+@media (max-width: 600px) {
+  .ph-drop-hint {
+    display: none;
+  }
+  .ph-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ph-lightbox {
+    padding: 8px;
+  }
 }

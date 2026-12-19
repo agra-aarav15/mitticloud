@@ -20,7 +20,15 @@ async function j(res) {
 }
 
 export const fetchStatus = () => fetch('/api/status').then(j)
+export const fetchLockStatus = () => fetch('/api/lock-status').then(j)
 export const fetchPhotos = () => fetch('/api/photos').then(j).then((d) => d.photos)
+
+export const uploadSiteFiles = (name, files) =>
+  fetch('/api/sites/' + encodeURIComponent(name) + '/files', {
+    method: 'POST',
+    headers: tokenHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ files })
+  }).then(j)
 
 export const listFiles = (path = '') =>
   fetch('/api/files?path=' + encodeURIComponent(path)).then(j)

@@ -2,12 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { toast, copyText, fetchCfStatus, saveCfToken, clearCfToken, publishCfSite } from '../api.js'
 
-// Per-site Cloudflare publish — lives on each website card now, not in a
-// wizard. Connect once (token stored on this device only), then publishing
-// any site is one tap. Custom domains stay a Cloudflare-dashboard step; the
-// result line says exactly where to tap.
 export default function CfPublish({ site }) {
-  const [cf, setCf] = useState(null) // {connected, accounts?, error?}
+  const [cf, setCf] = useState(null)
   const [tokenDraft, setTokenDraft] = useState('')
   const [accountId, setAccountId] = useState('')
   const [busy, setBusy] = useState(false)
@@ -78,7 +74,7 @@ export default function CfPublish({ site }) {
 
   const copy = async (text, label) => {
     const ok = await copyText(text)
-    toast(ok ? label + ' copied' : "Couldn't copy — select the text and copy it manually", ok ? 'ok' : 'info')
+    toast(ok ? label + ' copied' : "Couldn't copy — select the text manually", ok ? 'ok' : 'info')
   }
 
   if (cf === null) return <span className="muted hs-cf">Cloudflare…</span>
@@ -86,31 +82,34 @@ export default function CfPublish({ site }) {
   if (!cf.connected) {
     return (
       <details className="hs-cf">
-        <summary className="btn">
-          <Icon name="cloud" size={13} /> Publish to Cloudflare
+        <summary className="btn btn-sm">
+          <Icon name="cloud" size={13} /> Publish to Cloudflare Pages
         </summary>
         <div className="hs-cf-body">
           <p className="muted">
-            Puts this site on Cloudflare Pages — your own domain, free forever, never sleeps. You
-            need an API token with <b>Cloudflare Pages: Edit</b> permission (dash.cloudflare.com →
-            My Profile → API Tokens → Create Token).
+            Deploy this static site to Cloudflare Pages with a token that has{' '}
+            <b>Cloudflare Pages: Edit</b> permission.
           </p>
           <div className="hs-btnrow">
             <input
+              className="input"
               type="password"
               autoComplete="off"
-              placeholder="Paste your Cloudflare API token"
+              placeholder="Paste Cloudflare API token"
               value={tokenDraft}
               onChange={(e) => setTokenDraft(e.target.value)}
             />
-            <button className="btn btn-primary" disabled={busy || !tokenDraft.trim()} onClick={connect}>
+            <button className="btn btn-sm btn-primary" disabled={busy || !tokenDraft.trim()} onClick={connect}>
               {busy && <span className="spin" aria-hidden="true" />}
               Connect
             </button>
           </div>
           {cf.error && (
-            <p className="muted hs-cf-err">
-              Couldn't read Cloudflare status — {cf.error}. <button className="tools-retry" onClick={refresh}>Retry</button>
+            <p className="hs-cf-err">
+              Couldn't read Cloudflare status — {cf.error}.{' '}
+              <button className="tools-retry" onClick={refresh}>
+                Retry
+              </button>
             </p>
           )}
         </div>
@@ -132,10 +131,10 @@ export default function CfPublish({ site }) {
       ) : (
         accounts[0] && <span className="chip">{accounts[0].name}</span>
       )}
-      <button className="btn btn-primary" disabled={busy || !site} onClick={publish}>
-        <Icon name="cloud" size={14} /> {busy ? 'Publishing…' : 'Publish'}
+      <button className="btn btn-sm btn-primary" disabled={busy || !site} onClick={publish}>
+        <Icon name="cloud" size={13} /> {busy ? 'Publishing…' : 'Publish to Pages'}
       </button>
-      <button className="btn" disabled={busy} onClick={disconnect} title="Forget the stored token">
+      <button className="btn btn-sm" disabled={busy} onClick={disconnect} title="Forget the stored token">
         Disconnect
       </button>
       {result && (
@@ -146,8 +145,7 @@ export default function CfPublish({ site }) {
           </button>
           <span className="muted">
             {result.files} files published
-            {result.uploaded === 0 ? ' — nothing new, Cloudflare reused every file' : ''}. For your
-            own domain: Cloudflare dashboard → Pages → this project → Custom domains → add it once.
+            {result.uploaded === 0 ? ' — nothing new, Cloudflare reused every file' : ''}.
           </span>
         </div>
       )}

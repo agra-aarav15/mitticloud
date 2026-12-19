@@ -3,16 +3,12 @@ import { Icon } from '../icons.jsx'
 import { fetchFileContent, saveFileContent, toast } from '../api.js'
 import './CodeEditor.css'
 
-// ONE code editor, two doors: the Files tab opens it for any text file in the
-// vault, and each hosted app opens it on its own files. Monochrome, no line
-// numbers, no magic — a plain honest surface for plain honest code. Saves go
-// through PUT /api/files/content (atomic, capped, binary-refused).
-
 export default function CodeEditor({ path, onClose }) {
-  const [content, setContent] = useState(null) // null = loading
+  const [content, setContent] = useState(null)
   const [error, setError] = useState(null)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
   const taRef = useRef(null)
 
   useEffect(() => {
@@ -20,6 +16,7 @@ export default function CodeEditor({ path, onClose }) {
     setContent(null)
     setError(null)
     setDirty(false)
+    setConfirmClose(false)
     fetchFileContent(path)
       .then((d) => {
         if (alive) setContent(d.content ?? '')
@@ -32,7 +29,21 @@ export default function CodeEditor({ path, onClose }) {
     }
   }, [path])
 
-  // Ctrl/Cmd+S saves — the one editor habit worth honoring
+  const save = async () => {
+    if (busy || content === null || !dirty) return
+    setBusy(true)
+    try {
+      await saveFileContent(path, content)
+      setDirty(false)
+      setConfirmClose(false)
+      toast('Saved ' + path, 'ok')
+    } catch (err) {
+      toast(err.message || 'Could not save', 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   useEffect(() => {
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -44,35 +55,24 @@ export default function CodeEditor({ path, onClose }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const save = async () => {
-    if (busy || content === null || !dirty) return
-    setBusy(true)
-    try {
-      await saveFileContent(path, content)
-      setDirty(false)
-      toast('Saved ' + path, 'ok')
-    } catch (err) {
-      toast(err.message || 'Could not save', 'err')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const close = () => {
-    if (dirty && !window.confirm('You have unsaved changes in ' + path + '. Close anyway?')) return
+    if (dirty && !confirmClose) {
+      setConfirmClose(true)
+      return
+    }
     onClose(Boolean(dirty && content !== null))
   }
 
   return (
-    <div className="ce-backdrop" role="dialog" aria-label={'Edit ' + path}>
-      <div className="ce glass">
+    <div className="ce-backdrop" role="dialog" aria-modal="true" aria-label={'Edit ' + path}>
+      <div className="ce card">
         <header className="ce-head">
           <span className="ce-path" title={path}>
-            <Icon name="code" size={14} />
+            <Icon name="code" size={15} />
             {path}
           </span>
           <span className="ce-head-actions">
-            <button className="btn btn-primary" onClick={save} disabled={busy || !dirty || content === null}>
+            <button className="btn btn-sm btn-primary" onClick={save} disabled={busy || !dirty || content === null}>
               {busy ? <span className="spin" aria-hidden="true" /> : null}
               {busy ? 'Saving…' : dirty ? 'Save' : 'Saved'}
             </button>
@@ -82,11 +82,25 @@ export default function CodeEditor({ path, onClose }) {
           </span>
         </header>
 
+        {confirmClose && (
+          <div className="confirm-bar ce-confirm">
+            <span>You have unsaved changes in {path}. Discard and close?</span>
+            <div className="confirm-bar-actions">
+              <button className="btn btn-sm" onClick={() => setConfirmClose(false)}>
+                Keep editing
+              </button>
+              <button className="btn btn-sm btn-danger" onClick={() => onClose(false)}>
+                Discard &amp; close
+              </button>
+            </div>
+          </div>
+        )}
+
         {error ? (
           <div className="ce-error">
-            <Icon name="alert" size={16} />
+            <Icon name="alert" size={18} />
             <span>{error}</span>
-            <button className="btn" onClick={close}>
+            <button className="btn" onClick={() => onClose(false)}>
               Close
             </button>
           </div>
@@ -106,6 +120,7 @@ export default function CodeEditor({ path, onClose }) {
             onChange={(e) => {
               setContent(e.target.value)
               setDirty(true)
+              setConfirmClose(false)
             }}
             aria-label={'Editing ' + path}
           />

@@ -1,4 +1,4 @@
-/* GuidesPanel (living checklist) — panel-specific styles. Shared tokens/classes live in tokens.css. */
+/* GuidesPanel — living checklist and step-by-step guides. */
 
 .gd-panel {
   display: flex;
@@ -6,26 +6,8 @@
   gap: 12px;
 }
 
-.gd-toolbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 42px;
-}
-.gd-title {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.gd-subtitle {
-  font-size: 12.5px;
-  margin-top: 3px;
-}
-
-/* Progress header */
 .gd-progress {
-  padding: 14px 16px;
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -37,24 +19,23 @@
   gap: 10px;
 }
 .gd-progress-label {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .gd-track {
-  height: 6px;
+  height: 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--track);
   overflow: hidden;
 }
 .gd-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--grad);
-  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--accent);
+  transition: width 0.55s var(--ease);
 }
 
-/* Step rows */
 .gd-step {
   padding: 0;
   overflow: hidden;
@@ -63,7 +44,7 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   padding: 13px 16px;
   border: 0;
   background: transparent;
@@ -74,57 +55,39 @@
 .gd-head.is-clickable {
   cursor: pointer;
 }
-.gd-head.is-clickable:hover .gd-name {
-  color: #fff;
+.gd-head.is-clickable:hover {
+  background: var(--surface-2);
 }
 .gd-head.is-clickable:focus-visible {
-  outline: 2px solid #fafafa;
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
-  border-radius: var(--radius);
 }
 
-/* state dot: white = pass, dim = pending */
 .gd-dot {
   flex: none;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  border: 1.5px solid var(--line);
+  border: 2px solid var(--line-strong);
   background: transparent;
-  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 .gd-dot.is-pass {
-  background: #fafafa;
-  border-color: #fafafa;
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+  background: var(--ok);
+  border-color: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-soft);
 }
 
 .gd-name {
   flex: 1;
   min-width: 0;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .gd-step.is-pass .gd-name {
-  color: var(--muted);
+  color: var(--text-2);
 }
-.gd-state {
-  flex: none;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
-  opacity: 0.75;
-}
-.gd-state.is-pass {
-  color: #fafafa;
-  opacity: 1;
-}
+
 .gd-chevron {
   flex: none;
   color: var(--muted);
@@ -134,16 +97,15 @@
   transform: rotate(180deg);
 }
 
-/* Expandable body (pending steps only) */
 .gd-body {
-  padding: 13px 16px 14px;
+  padding: 13px 16px 15px;
   border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 12px;
 }
 .gd-note {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .gd-points {
@@ -152,11 +114,11 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 .gd-points li {
   position: relative;
-  padding-left: 17px;
+  padding-left: 18px;
   font-size: 13.5px;
   line-height: 1.55;
 }
@@ -164,19 +126,13 @@
   content: '';
   position: absolute;
   left: 1px;
-  top: 7.5px;
+  top: 8px;
   width: 6px;
   height: 6px;
   border-radius: 2px;
-  background: var(--grad);
-  opacity: 0.85;
-}
-.gd-cta {
-  min-height: 38px;
-  padding: 8px 14px;
+  background: var(--accent);
 }
 
-/* LAN URLs block (always visible on the lan step) */
 .gd-urls {
   padding: 11px 16px 13px;
   border-top: 1px solid var(--line);
@@ -199,18 +155,14 @@
   border: 0;
   background: transparent;
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-family: var(--mono);
   font-size: 12.5px;
   cursor: pointer;
   padding: 2px 0;
 }
 .gd-url-text:hover {
-  color: #fff;
+  color: var(--accent);
   text-decoration: underline;
-}
-.gd-url-text:focus-visible {
-  outline: 2px solid #fafafa;
-  outline-offset: 2px;
 }
 .gd-url-copy {
   flex: none;
@@ -223,7 +175,6 @@
   line-height: 1.5;
 }
 
-/* skeleton row */
 .gd-sk-dot {
   width: 12px;
   height: 12px;
@@ -233,49 +184,50 @@
   height: 14px;
 }
 
-/* earned note on a passed step — proof, not decoration */
 .gd-passnote {
   font-size: 12.5px;
-  padding: 4px 0 0 30px;
+  padding: 0 16px 12px 37px;
   line-height: 1.5;
 }
 
 .gd-articles-title {
-  font-size: 12px;
-  letter-spacing: 0.08em;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  padding: 14px 4px 2px;
+  padding: 10px 4px 2px;
 }
 
 .gd-label {
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 10px 0 2px 30px;
+  padding: 6px 0 0;
 }
 
 .gd-steps {
   list-style: none;
   counter-reset: gd-step;
 }
-
 .gd-steps li {
   counter-increment: gd-step;
   position: relative;
   padding-left: 30px;
 }
-
 .gd-steps li::before {
   content: counter(gd-step);
   position: absolute;
   left: 0;
-  top: 0;
+  top: 1px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font-size: 11px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
+  font-weight: 700;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
 }

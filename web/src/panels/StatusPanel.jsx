@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
-import { fetchStatus, humanizeBytes, humanizeUptime, toast, fetchDeepHealth, runBackupNow } from '../api.js'
+import { fetchStatus, humanizeBytes, humanizeUptime, toast, fetchDeepHealth, runBackupNow, copyText } from '../api.js'
 import AutomationsCard from './AutomationsCard.jsx'
 import './StatusPanel.css'
 
 const POLL_MS = 30000
 
-// --- local fetch helpers for the SSH password (api.js is shared; panel-local) ---
 async function jL(res) {
   const d = await res.json().catch(() => ({}))
   if (!res.ok) throw Object.assign(new Error(d.error || res.statusText), { status: res.status })
@@ -15,8 +14,6 @@ async function jL(res) {
 
 const lockStatusReq = () => fetch('/api/lock-status').then(jL)
 
-// PUT /api/lock — body token sets the SSH password ('' clears it); while one is
-// set, changing it needs the CURRENT password in the x-mitti-token header.
 const putLockReq = (token, header) =>
   fetch('/api/lock', {
     method: 'PUT',
@@ -31,40 +28,36 @@ function CardHead({ icon, label, mocked, light }) {
         <Icon name={icon} size={13} />
         {label}
       </span>
-      {light && <span className="chip chip-warn">Light mode</span>}
-      {mocked && <span className="chip chip-warn">Mocked</span>}
+      <div className="st-head-chips">
+        {light && <span className="chip chip-warn">Light mode</span>}
+        {mocked && <span className="chip chip-warn">Simulated</span>}
+      </div>
     </div>
   )
 }
 
-function RingGauge({ level, low, label }) {
+function RingGauge({ level, low, charging, ac, label }) {
   const r = 52
   const c = 2 * Math.PI * r
   const pct = level == null ? 0 : Math.max(0, Math.min(100, level))
   const target = c * (1 - pct / 100)
   const [dash, setDash] = useState(c)
 
-  // Draw the ring in from empty on mount, then let CSS transitions handle updates.
   useEffect(() => {
     const id = requestAnimationFrame(() => setDash(target))
     return () => cancelAnimationFrame(id)
   }, [target])
 
+  const toneClass = low ? 'is-low' : charging || ac ? 'is-ok' : 'is-accent'
+
   return (
     <svg className="st-ring" viewBox="0 0 120 120" role="img" aria-label={label}>
-      <defs>
-        <linearGradient id="st-ring-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#a3a3a3" />
-        </linearGradient>
-      </defs>
       <circle className="st-ring-track" cx="60" cy="60" r={r} />
       <circle
-        className={'st-ring-fill' + (low ? ' is-low' : '')}
+        className={'st-ring-fill ' + toneClass}
         cx="60"
         cy="60"
         r={r}
-        stroke={low ? undefined : 'url(#st-ring-grad)'}
         strokeDasharray={c}
         strokeDashoffset={dash}
         transform="rotate(-90 60 60)"
@@ -82,8 +75,8 @@ export default function StatusPanel() {
   const [loading, setLoading] = useState(true)
   const [offline, setOffline] = useState(false)
   const [dismissed, setDismissed] = useState(false)
-  const [lock, setLock] = useState(null) // null = unknown / endpoint not ready (card hidden)
-  const [lockMode, setLockMode] = useState(null) // null | 'set' | 'clear'
+  const [lock, setLock] = useState(null)
+  const [lockMode, setLockMode] = useState(null)
   const [lockTok, setLockTok] = useState('')
   const [lockBusy, setLockBusy] = useState(false)
   const [health, setHealth] = useState(null)
@@ -98,7 +91,7 @@ export default function StatusPanel() {
       const d = await fetchDeepHealth()
       if (mountedRef.current) {
         setHealth(d)
-        setBackupAt(null) // a re-check sees the fresh backup itself — drop the "just now" flag
+        setBackupAt(null)
       }
     } catch (err) {
       if (mountedRef.current) setHealth({ error: err.message || 'unavailable' })
@@ -120,7 +113,6 @@ export default function StatusPanel() {
     }
   }
 
-  // Silent loader: returns success so callers decide how to surface failures.
   const load = useCallback(async () => {
     try {
       const d = await fetchStatus()
@@ -133,7 +125,6 @@ export default function StatusPanel() {
     }
   }, [])
 
-  // SSH password state is read on load; a missing endpoint keeps the card hidden.
   const loadLock = useCallback(async () => {
     try {
       const d = await lockStatusReq()
@@ -182,7 +173,6 @@ export default function StatusPanel() {
     loadLock()
   }
 
-  // --- SSH password flows (two-step: the button reveals an inline confirm form) ---
   const submitSetLock = async (e) => {
     e.preventDefault()
     const t = lockTok.trim()
@@ -229,7 +219,7 @@ export default function StatusPanel() {
   if (loading) {
     return (
       <div className="st-panel">
-        <div className="st-toolbar" aria-hidden="true">
+        <div className="page-head" aria-hidden="true">
           <div>
             <div className="skeleton st-sk-title" />
             <div className="skeleton st-sk-sub" />
@@ -237,22 +227,11 @@ export default function StatusPanel() {
           <div className="skeleton st-sk-btn" />
         </div>
         <div className="st-grid" aria-hidden="true">
-          <div className="st-card glass">
-            <div className="skeleton st-sk-line" style={{ width: 84 }} />
-            <div className="st-batt">
-              <div className="skeleton st-sk-circle" />
-              <div className="st-batt-meta">
-                <div className="skeleton st-sk-line" style={{ width: 96 }} />
-                <div className="skeleton st-sk-line" style={{ width: 64 }} />
-              </div>
-            </div>
-          </div>
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="st-card glass">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="st-card card">
               <div className="skeleton st-sk-line" style={{ width: 84 }} />
-              <div className="skeleton st-sk-big" style={{ width: i === 1 ? 130 : 160 }} />
+              <div className="skeleton st-sk-big" style={{ width: 140 }} />
               <div className="skeleton st-sk-line" style={{ width: '70%' }} />
-              <div className="skeleton st-sk-line" style={{ width: '55%' }} />
             </div>
           ))}
         </div>
@@ -263,25 +242,24 @@ export default function StatusPanel() {
   if (!status) {
     return (
       <div className="st-panel">
-        <div className="st-toolbar">
+        <div className="page-head">
           <div>
-            <div className="st-title">System overview</div>
-            <div className="st-subtitle muted">Live health of your pocket cloud</div>
+            <h1 className="page-title">System Overview</h1>
+            <p className="page-sub">Live hardware health, SSH security, backups, and automations.</p>
           </div>
           <button className="btn iconbtn" onClick={refresh} aria-label="Refresh status" title="Refresh">
             <Icon name="refresh" size={16} />
           </button>
         </div>
         <div className="empty">
-          <div className="btn iconbtn" aria-hidden="true">
+          <div className="empty-icon" aria-hidden="true">
             <Icon name="wifi" size={22} />
           </div>
-          Status unavailable — the server did not respond.
-          <div>
-            <button className="btn btn-primary st-retry" onClick={refresh}>
-              Try again
-            </button>
-          </div>
+          <div className="empty-title">Status unavailable</div>
+          <div className="empty-sub">The server did not respond. Check that MittiCloud is running and try again.</div>
+          <button className="btn btn-primary" onClick={refresh}>
+            Try again
+          </button>
         </div>
       </div>
     )
@@ -301,14 +279,13 @@ export default function StatusPanel() {
     typeof storage.usedPct === 'number' && Number.isFinite(storage.usedPct) ? storage.usedPct : null
   const barPct = usedPct == null ? 0 : Math.max(0, Math.min(100, usedPct))
 
-  // --- Self-check: the deep-health answer, one human sentence per real check ---
   const DAY_MS = 24 * 3600 * 1000
   let selfRows = null
   if (health && !health.error) {
     const memFree = health.mem && Number.isFinite(health.mem.freeMB) ? health.mem.freeMB : null
     const sites = health.sites && Number.isFinite(health.sites.total) ? health.sites : null
     const backup = health.backup || null
-    const fresh = Boolean(backupAt) // "Backup now" succeeded this session — the row is the feedback
+    const fresh = Boolean(backupAt)
     const failed = sites ? (sites.results || []).filter((r) => !r.up) : []
     const backupDays = backup && backup.ageMs != null ? Math.floor(backup.ageMs / DAY_MS) : null
     selfRows = [
@@ -332,13 +309,9 @@ export default function StatusPanel() {
         text:
           sites.up === sites.total
             ? sites.total === 1
-              ? 'The site is responding'
-              : sites.total === 2
-                ? 'Both sites responding'
-                : 'All ' + sites.total + ' sites responding'
-            : sites.total === 1
-              ? 'The site is not responding'
-              : sites.up + ' of ' + sites.total + ' sites responding',
+              ? 'The hosted site is responding'
+              : 'All ' + sites.total + ' hosted sites responding'
+            : sites.up + ' of ' + sites.total + ' hosted sites responding',
         failed
       },
       Boolean(backup || fresh) && {
@@ -357,20 +330,23 @@ export default function StatusPanel() {
 
   return (
     <div className="st-panel">
-      <div className="st-toolbar">
+      <div className="page-head">
         <div>
-          <div className="st-title">System overview</div>
-          <div className="st-subtitle muted">Live health of your pocket cloud</div>
+          <h1 className="page-title">System Overview</h1>
+          <p className="page-sub">Live hardware health, SSH security, backups, and scheduled automations.</p>
         </div>
-        <button className="btn iconbtn" onClick={refresh} aria-label="Refresh status" title="Refresh">
-          <Icon name="refresh" size={16} />
+        <button className="btn btn-sm" onClick={refresh} aria-label="Refresh status" title="Refresh">
+          <Icon name="refresh" size={15} /> Refresh
         </button>
       </div>
 
       {anyMocked && !dismissed && (
         <div className="banner" role="status">
-          <Icon name="alert" size={15} />
-          <span>A value could not be read on this device — anything missing shows as “—”, never a guess.</span>
+          <Icon name="alert" size={16} />
+          <span>
+            Running on desktop or simulated hardware — unavailable phone sensors show as “—”, never
+            guessed.
+          </span>
           <button
             className="btn iconbtn"
             onClick={() => setDismissed(true)}
@@ -384,16 +360,16 @@ export default function StatusPanel() {
 
       {offline && (
         <div className="st-offline" role="status">
-          <Icon name="alert" size={14} />
+          <Icon name="alert" size={15} />
           <span>Can't reach the server — showing the last known values.</span>
         </div>
       )}
 
       <div className="st-grid">
-        <section className="st-card glass" aria-label="Battery">
+        <section className="st-card card" aria-label="Battery">
           <CardHead
             icon="bolt"
-            label="Battery"
+            label="Power & Battery"
             mocked={battery.mocked}
             light={!battery.charging && battery.present !== false && level != null && level < 30}
           />
@@ -401,6 +377,8 @@ export default function StatusPanel() {
             <RingGauge
               level={level}
               low={low}
+              charging={Boolean(battery.charging)}
+              ac={battery.present === false}
               label={
                 battery.present === false
                   ? 'No battery — running on AC power'
@@ -413,11 +391,7 @@ export default function StatusPanel() {
               <div
                 className={
                   'st-batt-state ' +
-                  (battery.present === false
-                    ? 'is-charging'
-                    : battery.charging
-                      ? 'is-charging'
-                      : 'is-onbatt')
+                  (battery.present === false || battery.charging ? 'is-charging' : 'is-onbatt')
                 }
               >
                 <Icon name="bolt" size={15} />
@@ -428,7 +402,7 @@ export default function StatusPanel() {
                     : 'On battery'}
               </div>
               {battery.present === false ? (
-                <div className="st-batt-temp muted">no battery in this device</div>
+                <div className="st-batt-temp muted">No battery sensor on this device</div>
               ) : (
                 temp != null && <div className="st-batt-temp muted">{temp.toFixed(1)}°C</div>
               )}
@@ -436,7 +410,7 @@ export default function StatusPanel() {
           </div>
         </section>
 
-        <section className="st-card glass" aria-label="Storage">
+        <section className="st-card card" aria-label="Storage">
           <CardHead icon="cloud" label="Storage" mocked={storage.mocked} />
           <div className="st-storage-num">
             {usedPct != null ? Math.round(usedPct) + '%' : '—'}
@@ -454,7 +428,10 @@ export default function StatusPanel() {
                 }
               : {})}
           >
-            <div className="st-bar-fill" style={{ width: barPct + '%' }} />
+            <div
+              className={'st-bar-fill' + (usedPct != null && usedPct > 85 ? ' is-warn' : '')}
+              style={{ width: barPct + '%' }}
+            />
           </div>
           <div className="st-storage-label muted">
             {storage.total != null && storage.free != null
@@ -463,9 +440,11 @@ export default function StatusPanel() {
           </div>
         </section>
 
-        <section className="st-card glass" aria-label="Device">
+        <section className="st-card card" aria-label="Device">
           <CardHead icon="cpu" label="Device" />
-          <div className="st-big">{device.embedded ? 'Phone · App' : device.termux ? 'Phone · Termux' : 'This computer'}</div>
+          <div className="st-big">
+            {device.embedded ? 'Phone · App' : device.termux ? 'Phone · Termux' : 'This computer'}
+          </div>
           <div className="st-kvs">
             <div className="st-kv">
               <span className="muted">Uptime</span>
@@ -480,18 +459,18 @@ export default function StatusPanel() {
             {status.version && (
               <div className="st-kv">
                 <span className="muted">Version</span>
-                <span>{status.version}</span>
+                <span>v{status.version}</span>
               </div>
             )}
           </div>
         </section>
 
-        <section className="st-card glass" aria-label="Access">
-          <CardHead icon="wifi" label="Access" />
+        <section className="st-card card" aria-label="Access">
+          <CardHead icon="wifi" label="Network Access" />
           {status.tailscale && status.tailscale.installed ? (
             status.tailscale.running ? (
               <>
-                <div className="st-big">Tailscale</div>
+                <div className="st-big">Tailscale Mesh</div>
                 <div className="st-hint muted">
                   {status.tailscale.dnsName || 'Private mesh network — reach this server from any device on your tailnet.'}
                 </div>
@@ -510,13 +489,22 @@ export default function StatusPanel() {
             <>
               <div className="st-big">Wi-Fi network</div>
               <div className="st-hint muted">
-                {tunnel.hint || 'Open the LAN URL below from any device on the same Wi-Fi.'}
+                {tunnel.hint || 'Open a LAN URL below from any device on the same Wi-Fi.'}
               </div>
               <div className="st-chips">
                 {(device.lanUrls || []).slice(0, 2).map((u) => (
-                  <span key={u} className="chip">
-                    {u}
-                  </span>
+                  <button
+                    key={u}
+                    type="button"
+                    className="chip st-copy-chip"
+                    onClick={async () => {
+                      const ok = await copyText(u)
+                      toast(ok ? 'URL copied' : u, ok ? 'ok' : 'info')
+                    }}
+                    title="Copy URL"
+                  >
+                    {u} <Icon name="copy" size={11} />
+                  </button>
                 ))}
               </div>
             </>
@@ -524,35 +512,37 @@ export default function StatusPanel() {
         </section>
 
         {lock && (
-          <section className="st-card glass st-wide" aria-label="Security">
-<CardHead icon="lock" label="SSH password" />
-            <div className="st-big">{lock.locked ? 'Password set' : 'No password'}</div>
+          <section className="st-card card st-wide" aria-label="Security">
+            <CardHead icon="lock" label="SSH password" />
+            <div className="st-big">{lock.locked ? 'Password set' : 'No password set'}</div>
             <div className="st-hint muted">
               {lock.locked
-                ? 'SSH password login uses this password. The web app stays open with no token.'
-                : 'No SSH password — password login is off. Set one to connect with a password, or add an SSH key.'}
+                ? 'SSH password login uses this password. The web dashboard stays open on your local network.'
+                : 'No SSH password is configured yet — set one here to allow SSH password logins from your laptop or ZCode/Cursor.'}
             </div>
             <div className="st-lockrow">
-              <span className={'chip' + (lock.locked ? ' chip-warn' : '')}>{lock.locked ? 'password set' : 'none'}</span>
+              <span className={'chip ' + (lock.locked ? 'chip-ok' : 'chip-warn')}>
+                {lock.locked ? 'Password configured' : 'None set'}
+              </span>
               {lock.locked && lock.source && <span className="chip">via {lock.source}</span>}
               {lockMode === null && (
                 <button
-                  className="btn"
+                  className={'btn btn-sm ' + (lock.locked ? '' : 'btn-primary')}
                   onClick={() => {
                     setLockMode(lock.locked ? 'clear' : 'set')
                     setLockTok('')
                   }}
                   disabled={lockBusy}
                 >
-                  <Icon name={lock.locked ? 'unlock' : 'lock'} size={15} />
-                  {lock.locked ? 'Clear password' : 'Set password'}
+                  <Icon name={lock.locked ? 'unlock' : 'lock'} size={14} />
+                  {lock.locked ? 'Clear password' : 'Set SSH password'}
                 </button>
               )}
             </div>
             {lockMode === 'set' && (
               <form className="st-lockform" onSubmit={submitSetLock}>
                 <input
-                  className="st-lockinput"
+                  className="input st-lockinput"
                   type="password"
                   value={lockTok}
                   onChange={(e) => setLockTok(e.target.value)}
@@ -562,18 +552,18 @@ export default function StatusPanel() {
                   maxLength={200}
                   disabled={lockBusy}
                 />
-                <button type="button" className="btn" onClick={closeLockForm} disabled={lockBusy}>
+                <button type="button" className="btn btn-sm" onClick={closeLockForm} disabled={lockBusy}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={lockBusy || !lockTok.trim()}>
-                  {lockBusy ? 'Saving...' : 'Save password'}
+                <button type="submit" className="btn btn-sm btn-primary" disabled={lockBusy || !lockTok.trim()}>
+                  {lockBusy ? 'Saving…' : 'Save password'}
                 </button>
               </form>
             )}
             {lockMode === 'clear' && (
               <form className="st-lockform" onSubmit={submitClearLock}>
                 <input
-                  className="st-lockinput"
+                  className="input st-lockinput"
                   type="password"
                   value={lockTok}
                   onChange={(e) => setLockTok(e.target.value)}
@@ -583,36 +573,38 @@ export default function StatusPanel() {
                   maxLength={200}
                   disabled={lockBusy}
                 />
-                <button type="button" className="btn" onClick={closeLockForm} disabled={lockBusy}>
+                <button type="button" className="btn btn-sm" onClick={closeLockForm} disabled={lockBusy}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-danger" disabled={lockBusy || !lockTok.trim()}>
-                  {lockBusy ? 'Disabling...' : 'Clear password'}
+                <button type="submit" className="btn btn-sm btn-danger" disabled={lockBusy || !lockTok.trim()}>
+                  {lockBusy ? 'Clearing…' : 'Clear password'}
                 </button>
               </form>
             )}
           </section>
         )}
 
-        <section className="st-card glass st-wide" aria-label="Self-check">
-          <CardHead icon="gauge" label="Self-check" />
+        <section className="st-card card st-wide" aria-label="Self-check">
+          <CardHead icon="gauge" label="Self-check & Backups" />
           {health === null ? (
             <div className="skeleton st-sk-line" style={{ width: 200 }} />
           ) : health.error ? (
             <div className="st-hint muted">
               Couldn't run the self-check — {health.error}.{' '}
-              <button className="st-linkbtn" onClick={runCheck}>Retry</button>
+              <button className="st-linkbtn" onClick={runCheck}>
+                Retry
+              </button>
             </div>
           ) : (
             <>
               <div className="st-big">
-                {selfWarns === 0 ? 'All good — checked just now.' : 'Something needs a look'}
+                {selfWarns === 0 ? 'All checks healthy' : 'Needs attention (' + selfWarns + ')'}
               </div>
               <div className="st-checks">
                 {selfRows.map((row, i) => (
                   <div key={i} className="st-check">
                     <span className={'chip ' + (row.warn ? 'chip-warn' : 'chip-ok')}>
-                      {row.warn ? 'check' : 'ok'}
+                      {row.warn ? 'Check' : 'OK'}
                     </span>
                     <div className="st-check-body">
                       {row.text}
@@ -626,14 +618,14 @@ export default function StatusPanel() {
                 ))}
               </div>
               <div className="st-lockrow">
-                <button className="btn" onClick={runCheck} disabled={healthBusy}>
+                <button className="btn btn-sm" onClick={runCheck} disabled={healthBusy}>
                   {healthBusy && <span className="spin" aria-hidden="true" />}
                   {healthBusy ? 'Checking…' : 'Re-check'}
                 </button>
-                <button className="btn" onClick={doBackup} disabled={backupBusy}>
+                <button className="btn btn-sm btn-primary" onClick={doBackup} disabled={backupBusy}>
                   {backupBusy && <span className="spin" aria-hidden="true" />}
-                  <Icon name="download" size={15} />
-                  {backupBusy ? 'Backing up…' : 'Backup now'}
+                  <Icon name="download" size={14} />
+                  {backupBusy ? 'Backing up…' : 'Backup settings now'}
                 </button>
               </div>
             </>

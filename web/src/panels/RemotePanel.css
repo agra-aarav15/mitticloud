@@ -1,291 +1,83 @@
-/* RemotePanel — the connect hub, as three plain numbered steps:
-   Devices (project memory + laptop pairing), the SSH door, and Reach (the
-   real addresses of this cloud). The segmented control this file once carried
-   was dropped when the panel became a single vertical read, so its .rp-seg /
-   .rp-thumb rules went with it.
-   Strict monochrome, motion from tokens.css, agent chat lives elsewhere. */
+/* RemotePanel — access links, SSH door, and project memory. */
 
 .rp-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
-.rp-toolbar {
+
+.rp-step-block {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+
+.rp-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rp-step-no {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 42px;
-}
-.rp-title {
-  font-size: 20px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-}
-.rp-subtitle {
-  font-size: 13px;
-  margin-top: 2px;
+  justify-content: center;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  margin-top: 1px;
 }
 
-
-/* --- cards (.stag makes them land one by one) --- */
+.rp-name {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+}
+.rp-note {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
 
 .rp-cards {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
+
 .rp-card {
-  padding: 15px 18px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  background: var(--surface-2);
+}
+
+.rp-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 10px;
 }
 .rp-card-title {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
-.rp-name {
-  font-weight: 700;
-  font-size: 14.5px;
-  letter-spacing: -0.01em;
-}
-.rp-sub {
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-.rp-note {
+.rp-meta {
   font-size: 12px;
-  line-height: 1.5;
 }
 
-/* numbered steps, human words */
-.rp-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  counter-reset: rpstep;
-}
-.rp-steps li {
-  counter-increment: rpstep;
-  position: relative;
-  padding-left: 30px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.rp-steps li::before {
-  content: counter(rpstep);
-  position: absolute;
-  left: 0;
-  top: 1px;
-  width: 20px;
-  height: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: #d4d4d4;
-}
-.rp-step-title {
-  font-weight: 650;
-  font-size: 13.5px;
-}
-.rp-step-note {
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-/* copyable code row */
-.rp-coderow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.rp-coderow code {
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  white-space: nowrap;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: rgba(0, 0, 0, 0.4);
-  color: #d4d4d4;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-}
-.rp-coderow.wrap code {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* Advanced — a quiet details drawer */
-.rp-advanced {
-  border-top: 1px dashed var(--line);
-  padding-top: 10px;
-}
-.rp-advanced summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  list-style: none;
-  transition: color var(--t-fast);
-}
-.rp-advanced summary::-webkit-details-marker {
-  display: none;
-}
-.rp-advanced summary::before {
-  content: '+';
-  font-weight: 700;
-  width: 12px;
-  text-align: center;
-}
-.rp-advanced[open] summary::before {
-  content: '−';
-}
-.rp-advanced summary:hover,
-.rp-advanced[open] summary {
-  color: var(--text);
-}
-.rp-advanced-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-/* the one-time key reveal — bordered, impossible to scroll past */
-.rp-reveal {
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 12px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.rp-reveal-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 650;
-  color: #e5e5e5;
-}
-.rp-reveal-head svg {
-  flex: none;
-}
-
-/* key list */
-.rp-keylist {
-  display: flex;
-  flex-direction: column;
-}
-.rp-keyrow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 0;
-  border-top: 1px solid var(--line);
-}
-.rp-keyrow:first-child {
-  border-top: none;
-  padding-top: 0;
-}
-.rp-keymeta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.rp-keyname {
-  font-weight: 650;
-  font-size: 13.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rp-keysub {
-  font-size: 11.5px;
-}
-
-/* shared form rows */
-.rp-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 2px;
-}
-.rp-actions input {
-  flex: 1;
-  min-width: 200px;
-  padding: 10px 12px;
-  border-radius: 11px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 13px;
-}
-.rp-actions input:focus {
-  outline: none;
-  border-color: rgba(255, 255, 255, 0.4);
-}
-.rp-actions input::placeholder {
-  color: rgba(163, 163, 163, 0.65);
-}
-.rp-actions label.btn {
-  cursor: pointer;
-}
-.rp-file {
-  display: none;
-}
-.rp-progress {
-  font-size: 12.5px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-/* ZCode remote, saved state */
-.rp-saved {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.rp-saved-url {
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rp-open {
-  text-decoration: none;
-}
-
-/* SSH labels */
-.rp-ssh-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-top: 2px;
-}
-
-/* Reach rows */
 .rp-reach-row {
   flex-direction: row;
   align-items: center;
@@ -296,129 +88,108 @@
 .rp-reach-meta {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   min-width: 0;
   flex: 1;
 }
 .rp-reach-url {
   color: var(--text);
+  font-family: var(--mono);
   font-size: 13px;
   text-decoration: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
-  align-self: flex-start;
-  transition: border-color var(--t-fast);
 }
 .rp-reach-url:hover {
-  border-bottom-color: #fafafa;
+  color: var(--accent);
+  text-decoration: underline;
 }
 .rp-reach-actions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
-/* --- Devices: project memory + pairing --- */
+.rp-tunnel-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  font-size: 12.5px;
+}
 
+/* SSH Card */
+.rp-ssh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rp-ssh-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rp-ssh-fields {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.rp-ssh-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  min-height: 44px;
+}
+.rp-ssh-field + .rp-ssh-field {
+  border-top: 1px solid var(--line);
+}
+.rp-ssh-key {
+  width: 84px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+.rp-ssh-val {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pair laptop */
 .rp-memory {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-.rp-step-block {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 15px 18px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.025);
-}
-.rp-step-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.rp-step-no {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 700;
-}
-.rp-step-block .rp-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.rp-step-block > .rp-note {
-  margin: 0;
-}
-.rp-story {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.55;
-}
-.rp-story b {
-  color: #e5e5e5;
-}
-.rp-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-.rp-meta {
-  font-size: 12px;
-}
-.rp-pre {
-  margin: 0;
-  padding: 10px 12px;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  line-height: 1.5;
-  overflow-x: auto;
-  max-height: 260px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: #e5e5e5;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-.rp-sk-line {
-  height: 14px;
-}
-
-@media (max-width: 760px) {
-  .rp-card-actions {
-    align-self: flex-end;
-  }
-  .rp-reach-row .rp-reach-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-}
-
-/* pair-your-laptop card */
 .rp-pair {
-  padding: 13px 16px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  background: var(--surface-2);
 }
 .rp-pair-title {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 700;
 }
 .rp-pair p {
   margin: 0;
@@ -438,11 +209,60 @@
   padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgba(0, 0, 0, 0.4);
-  color: #d4d4d4;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
+  background: var(--code-bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
 }
-.rp-pair-note {
-  font-size: 11.5px;
+
+.rp-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rp-actions .input {
+  flex: 1;
+  min-width: 200px;
+}
+.rp-actions label.btn {
+  cursor: pointer;
+}
+.rp-file {
+  display: none;
+}
+.rp-progress {
+  font-size: 12.5px;
+  font-family: var(--mono);
+}
+
+.rp-pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--code-bg);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+  font-family: var(--mono);
+}
+.rp-sk-line {
+  height: 14px;
+}
+
+@media (max-width: 640px) {
+  .rp-step-block {
+    padding: 14px;
+  }
+  .rp-ssh-field {
+    flex-wrap: wrap;
+  }
+  .rp-ssh-key {
+    width: 100%;
+  }
 }

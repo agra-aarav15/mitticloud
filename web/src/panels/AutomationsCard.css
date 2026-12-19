@@ -1,8 +1,9 @@
-/* AutomationsCard — recipe rows with switches, inside the Status panel. */
+/* AutomationsCard — recipe switches inside StatusPanel, dark + light aware. */
 
 .ac-lede {
   font-size: 13px;
-  margin: -2px 0 6px;
+  margin: -2px 0 4px;
+  line-height: 1.5;
 }
 .ac-sk {
   height: 16px;
@@ -15,24 +16,25 @@
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 11px 2px;
+  padding: 12px 2px;
   border-top: 1px solid var(--line);
 }
 .ac-row:first-child {
   border-top: none;
 }
+
 .ac-switch {
   appearance: none;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
-  width: 42px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  width: 44px;
   height: 24px;
-  min-width: 42px;
+  min-width: 44px;
   border-radius: 999px;
   position: relative;
   cursor: pointer;
   margin-top: 2px;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background var(--t-fast), border-color var(--t-fast);
 }
 .ac-switch .ac-knob {
   position: absolute;
@@ -41,43 +43,44 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #a3a3a3;
-  transition: left 0.15s, background 0.15s;
+  background: var(--muted);
+  transition: left var(--t-fast), background var(--t-fast);
 }
 .ac-switch.on {
-  background: #fafafa;
-  border-color: #fafafa;
+  background: var(--ok);
+  border-color: var(--ok);
 }
 .ac-switch.on .ac-knob {
-  left: 20px;
-  background: #0a0a0a;
+  left: 22px;
+  background: #ffffff;
 }
 .ac-switch:disabled {
   opacity: 0.5;
   cursor: wait;
 }
 .ac-switch:focus-visible {
-  outline: 2px solid #fafafa;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
 .ac-text {
   min-width: 0;
+  flex: 1;
 }
 .ac-name {
-  font-weight: 650;
+  font-weight: 700;
   font-size: 14px;
 }
 .ac-desc {
   font-size: 12.5px;
   line-height: 1.5;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 .ac-last {
   font-size: 11.5px;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
-/* --- the console: run now, last output, webhook --- */
 .ac-actions {
   display: flex;
   flex-wrap: wrap;
@@ -88,31 +91,27 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 10px;
-  min-height: 32px;
+  padding: 5px 10px;
+  min-height: 30px;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.03);
-  color: #e5e5e5;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background var(--t-fast), border-color var(--t-fast);
 }
-.ac-mini:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.3);
+.ac-mini:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
 }
 .ac-mini:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.ac-mini:focus-visible {
-  outline: 2px solid #fafafa;
-  outline-offset: 1px;
-}
-/* Advanced — tucks the webhook link away; summary sits in the actions row */
+
 .ac-advanced {
   display: inline-flex;
   align-items: center;
@@ -121,12 +120,12 @@
 .ac-advanced summary {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: 6px 10px;
-  border-radius: 9px;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 8px;
   color: var(--muted);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   list-style: none;
@@ -136,8 +135,9 @@
   display: none;
 }
 .ac-advanced summary:hover {
-  color: #e5e5e5;
+  color: var(--text);
 }
+
 .ac-output {
   margin-top: 8px;
   display: flex;
@@ -153,16 +153,17 @@
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.35);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--code-bg);
+  font-family: var(--mono);
   font-size: 11.5px;
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
   max-height: 180px;
   overflow-y: auto;
-  color: #e5e5e5;
+  color: var(--text-2);
 }
+
 .ac-gate {
   display: flex;
   align-items: center;
@@ -170,8 +171,8 @@
   flex-wrap: wrap;
   margin-top: 8px;
   padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid var(--warn-border);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--warn-soft);
   font-size: 12px;
 }

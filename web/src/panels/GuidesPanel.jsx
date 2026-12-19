@@ -7,18 +7,6 @@ import './GuidesPanel.css'
 
 const POLL_MS = 30000
 
-/**
- * Pass/pending per step, computed from REAL backend state:
- * - termux:    on the phone — the APK (device.embedded) or inside Termux
- * - battery:   battery.mocked === false (real battery reporting on the device)
- * - lan:       always (the server is answering if you can read this)
- * - tailscale: tunnel.mode === 'tailscale'
- * - first-task: /api/tasks returns at least one task
- * - first-site: /api/sites returns at least one hosted site
- * - bridge:    /api/bridge/sessions returns at least one Cloud Mode session
- * - phone-app: on the phone (same as termux) — the reach step passes once the
- *              server is up, which it is if this panel loaded
- */
 function computePass(status, tasks, sites, sessions) {
   const device = (status && status.device) || {}
   const battery = (status && status.battery) || {}
@@ -53,26 +41,26 @@ export default function GuidesPanel({ onGoTo }) {
     try {
       setStatus(await fetchStatus())
     } catch {
-      // keep the last known values; the checklist degrades to pending
+      /* keep previous */
     }
     try {
       setTasks(await fetchTasks())
     } catch {
-      // tasks stay unknown; first-task stays pending
+      /* keep previous */
     }
     try {
       const r = await fetch('/api/sites')
       const body = await r.json()
       setSites(body.sites || [])
     } catch {
-      // sites stay unknown; first-site stays pending
+      /* keep previous */
     }
     try {
       const r = await fetch('/api/bridge/sessions')
       const body = await r.json()
       setSessions(body.sessions || [])
     } catch {
-      // sessions stay unknown; bridge stays pending
+      /* keep previous */
     }
   }, [])
 
@@ -87,7 +75,6 @@ export default function GuidesPanel({ onGoTo }) {
     [status, tasks, sites, sessions]
   )
 
-  // Open the first pending step once, so the next action is visible.
   useEffect(() => {
     if (autoOpenedRef.current || !status) return
     autoOpenedRef.current = true
@@ -120,8 +107,8 @@ export default function GuidesPanel({ onGoTo }) {
       </ul>
       {s.cta && (
         <div>
-          <button className="btn btn-primary gd-cta" onClick={() => onGoTo && onGoTo(s.cta.tab)}>
-            <Icon name="bolt" size={15} />
+          <button className="btn btn-sm btn-primary" onClick={() => onGoTo && onGoTo(s.cta.tab)}>
+            <Icon name="bolt" size={14} />
             {s.cta.label}
           </button>
         </div>
@@ -131,22 +118,28 @@ export default function GuidesPanel({ onGoTo }) {
 
   return (
     <div className="gd-panel">
-      <div className="gd-toolbar">
+      <div className="page-head">
         <div>
-          <div className="gd-title">Living checklist</div>
-          <div className="gd-subtitle muted">Reads real system state — useful long after install</div>
+          <h1 className="page-title">Setup Checklist &amp; Guides</h1>
+          <p className="page-sub">
+            Reads real system state — shows what is active and step-by-step guides for advanced features.
+          </p>
         </div>
-        <button className="btn iconbtn" onClick={load} aria-label="Refresh checklist" title="Refresh">
-          <Icon name="refresh" size={16} />
+        <button className="btn btn-sm" onClick={load} aria-label="Refresh checklist" title="Refresh">
+          <Icon name="refresh" size={15} /> Refresh
         </button>
       </div>
 
-      <section className="gd-progress glass" aria-label="Checklist progress">
+      <section className="gd-progress card" aria-label="Checklist progress">
         <div className="gd-progress-row">
           <span className="gd-progress-label">
-            {readyCount}/{GUIDE_STEPS.length} ready
+            {readyCount} of {GUIDE_STEPS.length} ready
           </span>
-          {readyCount === GUIDE_STEPS.length && <span className="chip chip-ok">All set</span>}
+          {readyCount === GUIDE_STEPS.length ? (
+            <span className="chip chip-ok">All set</span>
+          ) : (
+            <span className="chip chip-accent">{pct}%</span>
+          )}
         </div>
         <div
           className="gd-track"
@@ -160,7 +153,7 @@ export default function GuidesPanel({ onGoTo }) {
       </section>
 
       {!status && (
-        <section className="gd-step glass" aria-hidden="true">
+        <section className="gd-step card" aria-hidden="true">
           <div className="gd-head">
             <div className="skeleton gd-sk-dot" />
             <div className="skeleton gd-sk-line" style={{ width: 180 }} />
@@ -173,7 +166,7 @@ export default function GuidesPanel({ onGoTo }) {
           const isPass = Boolean(pass[s.id])
           const isOpen = open.has(s.id)
           return (
-            <section key={s.id} className={'gd-step glass' + (isPass ? ' is-pass' : '')}>
+            <section key={s.id} className={'gd-step card' + (isPass ? ' is-pass' : '')}>
               <div
                 className={'gd-head' + (isPass ? '' : ' is-clickable')}
                 onClick={isPass ? undefined : () => toggleOpen(s.id)}
@@ -193,9 +186,9 @@ export default function GuidesPanel({ onGoTo }) {
               >
                 <span className={'gd-dot' + (isPass ? ' is-pass' : '')} aria-hidden="true" />
                 <span className="gd-name">{s.title}</span>
-                {s.id === 'termux' && !isPass && <span className="chip chip-warn">not on the phone</span>}
-                <span className={'gd-state' + (isPass ? ' is-pass' : '')}>
-                  {isPass ? 'ready' : 'pending'}
+                {s.id === 'termux' && !isPass && <span className="chip chip-warn">Desktop mode</span>}
+                <span className={'chip ' + (isPass ? 'chip-ok' : '')}>
+                  {isPass ? 'Ready' : 'Pending'}
                 </span>
                 {!isPass && (
                   <Icon
@@ -235,7 +228,7 @@ export default function GuidesPanel({ onGoTo }) {
                     </div>
                   ))}
                   <div className="gd-url-hint muted">
-                    On the phone itself: http://localhost:7333 · from any device on the same Wi-Fi: a URL above.
+                    On the device itself: http://localhost:7333 · from any device on the same Wi-Fi: a URL above.
                   </div>
                 </div>
               )}
@@ -245,11 +238,11 @@ export default function GuidesPanel({ onGoTo }) {
           )
         })}
 
-      <div className="gd-subtitle muted gd-articles-title">How-to guides</div>
+      <div className="gd-articles-title muted">How-to guides</div>
       {GUIDE_ARTICLES.map((a) => {
         const isOpen = open.has('article-' + a.id)
         return (
-          <section key={a.id} className="gd-step glass">
+          <section key={a.id} className="gd-step card">
             <div
               className="gd-head is-clickable"
               onClick={() => toggleOpen('article-' + a.id)}

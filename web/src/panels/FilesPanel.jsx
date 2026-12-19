@@ -18,7 +18,6 @@ const formatDate = (ts) => {
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-
 async function j(res) {
   const d = await res.json().catch(() => ({}))
   if (!res.ok) throw Object.assign(new Error(d.error || res.statusText), { status: res.status })
@@ -67,20 +66,22 @@ const topUsageLabel = (t) => {
 
 export default function FilesPanel() {
   const [path, setPath] = useState('')
-  const [entries, setEntries] = useState(null) // null = loading (skeletons)
+  const [entries, setEntries] = useState(null)
   const [mkOpen, setMkOpen] = useState(false)
   const [newName, setNewName] = useState('')
   const [creating, setCreating] = useState(false)
   const [q, setQ] = useState('')
-  const [results, setResults] = useState(null) // null = not searching
+  const [results, setResults] = useState(null)
   const [searching, setSearching] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
   const [editing, setEditing] = useState(null) // {mode, name, value, busy}
   const [confirmBulk, setConfirmBulk] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState(null) // { name, full, force: bool }
   const [uploading, setUploading] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [progress, setProgress] = useState('')
   const [usage, setUsage] = useState(null)
-  const [codeFile, setCodeFile] = useState(null) // vault-relative path of the open editor
+  const [codeFile, setCodeFile] = useState(null)
   const mountedRef = useRef(true)
   const seqRef = useRef(0)
   const searchSeqRef = useRef(0)
@@ -122,7 +123,6 @@ export default function FilesPanel() {
     loadUsage()
   }, [path, load, loadUsage])
 
-  // Debounced search (300ms) — results replace the file list while q is set.
   useEffect(() => {
     const query = q.trim()
     if (!query) {
@@ -148,7 +148,6 @@ export default function FilesPanel() {
     return () => clearTimeout(t)
   }, [q])
 
-  // Navigation resets transient row state so nothing points at a stale dir.
   const open = (p) => {
     setEntries(null)
     setPath(p)
@@ -159,6 +158,7 @@ export default function FilesPanel() {
     setSelected(new Set())
     setEditing(null)
     setConfirmBulk(false)
+    setPendingDelete(null)
   }
 
   const segments = path.split('/').filter(Boolean)
@@ -186,36 +186,30 @@ export default function FilesPanel() {
     }
   }
 
-  const onDelete = async (entry) => {
-    const full = joinPath(path, entry.name)
-    if (!window.confirm('Delete "' + entry.name + '"?')) return
+  const executeDelete = async (item) => {
     try {
-      await deleteReq(full)
-      toast('Deleted "' + entry.name + '"', 'ok')
+      await deleteReq(item.full, Boolean(item.force))
+      toast(
+        item.force ? 'Deleted "' + item.name + '" and its contents' : 'Deleted "' + item.name + '"',
+        'ok'
+      )
+      setPendingDelete(null)
       load(path)
       loadUsage()
     } catch (err) {
       const msg = ((err && err.message) || '').toLowerCase()
-      if (err && err.status === 400 && msg.includes('not empty')) {
-        if (window.confirm('"' + entry.name + '" is not empty. Delete the folder and everything inside it?')) {
-          try {
-            await deleteReq(full, true)
-            toast('Deleted "' + entry.name + '" and its contents', 'ok')
-            load(path)
-            loadUsage()
-          } catch (err2) {
-            toast(err2 && err2.message ? err2.message : 'Could not delete the folder.', 'err')
-          }
-        }
+      if (err && err.status === 400 && msg.includes('not empty') && !item.force) {
+        setPendingDelete({ ...item, force: true })
       } else {
+        setPendingDelete(null)
         toast(err && err.message ? err.message : 'Could not delete that item.', 'err')
       }
     }
   }
 
-  // --- row edits: rename / move / copy ---
   const startEdit = (entry, mode) => {
     if (editing && editing.busy) return
+    setPendingDelete(null)
     setEditing({ mode, name: entry.name, value: mode === 'rename' ? entry.name : path, busy: false })
   }
 
@@ -249,13 +243,12 @@ export default function FilesPanel() {
       loadUsage()
     } catch (err) {
       if (!mountedRef.current) return
-      else if (err && err.status === 409) toast('That name already exists in the target folder.', 'err')
+      if (err && err.status === 409) toast('That name already exists in the target folder.', 'err')
       else toast(err && err.message ? err.message : 'Could not ' + (MODE_LABEL[ed.mode] || 'update') + ' the item.', 'err')
       setEditing((cur) => (cur && cur.name === ed.name ? { ...cur, busy: false } : cur))
     }
   }
 
-  // --- bulk selection ---
   const toggleSel = (name) =>
     setSelected((prev) => {
       const next = new Set(prev)
@@ -267,7 +260,7 @@ export default function FilesPanel() {
   const askBulkDelete = () => {
     clearTimeout(bulkTimerRef.current)
     setConfirmBulk(true)
-    bulkTimerRef.current = setTimeout(() => setConfirmBulk(false), 3500)
+    bulkTimerRef.current = setTimeout(() => setConfirmBulk(false), 4500)
   }
 
   const bulkDelete = async () => {
@@ -287,58 +280,67 @@ export default function FilesPanel() {
     }
   }
 
-  // --- upload: one multipart request per file ---
+  const uploadBatch = useCallback(
+    async (fileList) => {
+      const files = Array.from(fileList || [])
+      if (!files.length) return
+      setUploading(true)
+      let ok = 0
+      let failed = 0
+      let firstErr = ''
+      for (let i = 0; i < files.length; i++) {
+        if (mountedRef.current) setProgress('Uploading ' + (i + 1) + '/' + files.length)
+        try {
+          await uploadReq(files[i], path, files[i].name)
+          ok++
+        } catch (err) {
+          if (err && err.status === 401) {
+            failed = files.length - i
+            firstErr = err.message || ''
+            break
+          }
+          failed++
+          if (!firstErr) firstErr = err && err.message ? err.message : ''
+        }
+      }
+      if (mountedRef.current) {
+        setUploading(false)
+        setProgress('')
+      }
+      if (ok) toast(ok === 1 ? '1 file uploaded' : ok + ' files uploaded', 'ok')
+      if (failed) {
+        toast(
+          (failed === 1 ? '1 upload failed' : failed + ' uploads failed') + (firstErr ? ': ' + firstErr : ''),
+          'err'
+        )
+      }
+      if (ok) {
+        load(path)
+        loadUsage()
+      }
+    },
+    [path, load, loadUsage]
+  )
+
   const onUploadPick = async (e) => {
     const files = Array.from(e.target.files || [])
-    e.target.value = '' // allow re-picking the same files later
+    e.target.value = ''
     if (!files.length) return
-    setUploading(true)
-    let ok = 0
-    let failed = 0
-    let firstErr = ''
-    for (let i = 0; i < files.length; i++) {
-      if (mountedRef.current) setProgress('Uploading ' + (i + 1) + '/' + files.length)
-      try {
-        await uploadReq(files[i], path, files[i].name)
-        ok++
-      } catch (err) {
-        if (err && err.status === 401) {
-          failed = files.length - i
-          firstErr = err.message || ''
-          break
-        }
-        failed++
-        if (!firstErr) firstErr = err && err.message ? err.message : ''
-      }
-    }
-    if (mountedRef.current) {
-      setUploading(false)
-      setProgress('')
-    }
-    if (ok) toast(ok === 1 ? '1 file uploaded' : ok + ' files uploaded', 'ok')
-    if (failed)
-      toast(
-        (failed === 1 ? '1 upload failed' : failed + ' uploads failed') + (firstErr ? ': ' + firstErr : ''),
-        'err'
-      )
-    if (ok) {
-      load(path)
-      loadUsage()
-    }
+    await uploadBatch(files)
   }
 
-  // Inside the Android app the phone picks and streams the files itself, so
-  // an upload survives Android recreating this WebView while the picker is
-  // open. Desktop keeps the plain file input.
-  const native = typeof window !== 'undefined' && window.MittiCloud && window.MittiCloud.pickFiles
-    ? window.MittiCloud
-    : null
+  const native =
+    typeof window !== 'undefined' && window.MittiCloud && window.MittiCloud.pickFiles
+      ? window.MittiCloud
+      : null
 
   const startUploadPick = () => {
     if (native) {
       setUploading(true)
       native.pickFiles(path)
-    } else if (fileInputRef.current) fileInputRef.current.click()
+    } else if (fileInputRef.current) {
+      fileInputRef.current.click()
+    }
   }
 
   useEffect(() => {
@@ -347,7 +349,7 @@ export default function FilesPanel() {
         const p = JSON.parse(json)
         if (mountedRef.current) setProgress('Uploading ' + p.done + '/' + p.total)
       } catch {
-        /* a malformed progress line is not worth a toast */
+        /* ignore malformed progress */
       }
     }
     window.onNativeFilesDone = (json) => {
@@ -394,105 +396,131 @@ export default function FilesPanel() {
   const bulkDir = selDirEntry ? joinPath(path, selDirEntry.name) : path
 
   return (
-    <div className="fl-panel">
-
-      {usage && (
-        <div className="fl-usage">
-          <span className="chip">
-            <Icon name="cloud" size={12} />
-            vault · {humanizeBytes(usage.total)}
-          </span>
-          {usage.tree && usage.tree[0] && (
-            <span className="chip">
-              <Icon name="folder" size={12} />
-              {topUsageLabel(usage.tree[0])}
-            </span>
-          )}
+    <div
+      className={'fl-panel' + (dragging ? ' drop-active' : '')}
+      onDragOver={(e) => {
+        e.preventDefault()
+        if (!dragging) setDragging(true)
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDragging(false)
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          uploadBatch(e.dataTransfer.files)
+        }
+      }}
+    >
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">File Drive</h1>
+          <p className="page-sub">
+            Browse, search, upload, download ZIPs, and edit text or code files in your vault.
+          </p>
         </div>
-      )}
+        {usage && (
+          <div className="fl-usage">
+            <span className="chip chip-accent">
+              <Icon name="cloud" size={12} />
+              vault · {humanizeBytes(usage.total)}
+            </span>
+            {usage.tree && usage.tree[0] && (
+              <span className="chip">
+                <Icon name="folder" size={12} />
+                {topUsageLabel(usage.tree[0])}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
 
-      <div className="fl-toolbar">
-        <div className="fl-toolbar-left">
-          <button
-            className="btn iconbtn"
-            onClick={() => open(parentOf(path))}
-            disabled={path === ''}
-            aria-label="Go up one level"
-            title="Up one level"
-          >
-            <Icon name="chevronUp" size={16} />
-          </button>
+      <div className="fl-toolbar card">
+        <div className="fl-toolbar-top">
+          <div className="fl-toolbar-left">
+            <button
+              className="btn iconbtn"
+              onClick={() => open(parentOf(path))}
+              disabled={path === ''}
+              aria-label="Go up one level"
+              title="Up one level"
+            >
+              <Icon name="chevronUp" size={16} />
+            </button>
 
-          {mkOpen ? (
-            <form className="fl-mkform" onSubmit={submitFolder}>
-              <input
-                className="fl-mkinput"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
+            <button className="btn btn-primary" onClick={startUploadPick} disabled={uploading}>
+              {uploading ? <span className="spin" aria-hidden="true" /> : <Icon name="upload" size={15} />}
+              {uploading ? 'Uploading…' : 'Upload files'}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              hidden
+              multiple
+              onChange={onUploadPick}
+              disabled={uploading}
+              aria-label="Upload files"
+              tabIndex={-1}
+            />
+
+            {mkOpen ? (
+              <form className="fl-mkform" onSubmit={submitFolder}>
+                <input
+                  className="input fl-mkinput"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setMkOpen(false)
+                      setNewName('')
+                    }
+                  }}
+                  placeholder="Folder name"
+                  aria-label="New folder name"
+                  autoFocus
+                  disabled={creating}
+                  maxLength={255}
+                />
+                <button type="submit" className="btn btn-sm btn-primary" disabled={creating || !newName.trim()}>
+                  {creating ? 'Creating…' : 'Create'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
                     setMkOpen(false)
                     setNewName('')
-                  }
-                }}
-                placeholder="Folder name"
-                aria-label="New folder name"
-                autoFocus
-                disabled={creating}
-                maxLength={255}
-              />
-              <button type="submit" className="btn btn-primary" disabled={creating || !newName.trim()}>
-                {creating ? 'Creating…' : 'Create'}
+                  }}
+                  disabled={creating}
+                >
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <button className="btn" onClick={() => setMkOpen(true)}>
+                <Icon name="folderPlus" size={16} />
+                New folder
               </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setMkOpen(false)
-                  setNewName('')
-                }}
-                disabled={creating}
-              >
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <button className="btn" onClick={() => setMkOpen(true)}>
-              <Icon name="folderPlus" size={16} />
-              New Folder
-            </button>
-          )}
+            )}
 
-          <button className="btn" onClick={startUploadPick} disabled={uploading}>
-            <Icon name="upload" size={15} />
-            Upload files
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            hidden
-            multiple
-            onChange={onUploadPick}
-            disabled={uploading}
-            aria-label="Upload files"
-            tabIndex={-1}
-          />
-          {uploading && progress ? <span className="fl-progress">{progress}</span> : null}
+            {uploading && progress ? <span className="fl-progress">{progress}</span> : null}
+          </div>
 
           <form className="fl-search" role="search" onSubmit={(e) => e.preventDefault()}>
             <Icon name="search" size={14} className="fl-search-ic" />
             <input
-              className="fl-search-input"
+              className="input fl-search-input"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search files"
+              placeholder="Search files…"
               aria-label="Search files"
               spellCheck={false}
               autoCapitalize="off"
               autoComplete="off"
             />
             {q && (
-              <button type="button" className="chip fl-search-clear" onClick={() => setQ('')}>
+              <button type="button" className="btn btn-sm" onClick={() => setQ('')}>
                 Clear
               </button>
             )}
@@ -505,7 +533,7 @@ export default function FilesPanel() {
             onClick={() => open('')}
             aria-current={path === '' ? 'location' : undefined}
           >
-            <Icon name="cloud" size={15} />
+            <Icon name="cloud" size={14} />
             vault
           </button>
           {segments.map((seg, i) => {
@@ -529,25 +557,41 @@ export default function FilesPanel() {
         </nav>
       </div>
 
-      {selected.size > 0 && (
-        <div className="fl-bulk glass" role="toolbar" aria-label="Selected items">
-          <span className="fl-bulk-count">
-            {selected.size} selected —
+      {pendingDelete && (
+        <div className="confirm-bar" role="alert">
+          <span>
+            {pendingDelete.force
+              ? `"${pendingDelete.name}" is not empty. Delete the folder and everything inside it?`
+              : `Delete "${pendingDelete.name}"?`}
           </span>
+          <div className="confirm-bar-actions">
+            <button className="btn btn-sm" onClick={() => setPendingDelete(null)}>
+              Cancel
+            </button>
+            <button className="btn btn-sm btn-danger" onClick={() => executeDelete(pendingDelete)}>
+              {pendingDelete.force ? 'Delete all inside' : 'Confirm delete'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {selected.size > 0 && (
+        <div className="fl-bulk card" role="toolbar" aria-label="Selected items">
+          <span className="fl-bulk-count">{selected.size} selected</span>
           {confirmBulk ? (
-            <button className="btn btn-danger" onClick={bulkDelete} autoFocus>
-              Sure? Delete now
+            <button className="btn btn-sm btn-danger" onClick={bulkDelete} autoFocus>
+              Confirm delete ({selected.size})
             </button>
           ) : (
-            <button className="btn btn-danger" onClick={askBulkDelete}>
-              Delete selected
+            <button className="btn btn-sm btn-danger" onClick={askBulkDelete}>
+              <Icon name="trash" size={14} /> Delete selected
             </button>
           )}
-          <a className="btn" href={archiveUrl(bulkDir)}>
-            <Icon name="download" size={15} />
-            Download folder
+          <a className="btn btn-sm" href={archiveUrl(bulkDir)}>
+            <Icon name="download" size={14} />
+            Download folder ZIP
           </a>
-          <button className="btn" onClick={() => setSelected(new Set())}>
+          <button className="btn btn-sm" onClick={() => setSelected(new Set())}>
             Clear selection
           </button>
         </div>
@@ -555,7 +599,7 @@ export default function FilesPanel() {
 
       {results !== null || searching ? (
         searching && results === null ? (
-          <div className="fl-card glass" aria-hidden="true">
+          <div className="fl-card card" aria-hidden="true">
             <div className="fl-list">
               {Array.from({ length: 5 }, (_, i) => (
                 <div key={i} className="fl-row">
@@ -568,13 +612,14 @@ export default function FilesPanel() {
           </div>
         ) : results.length === 0 ? (
           <div className="empty">
-            <div className="btn iconbtn" aria-hidden="true">
+            <div className="empty-icon" aria-hidden="true">
               <Icon name="search" size={22} />
             </div>
-            No matches for "{q.trim()}".
+            <div className="empty-title">No matches for "{q.trim()}"</div>
+            <div className="empty-sub">Try a different filename or clear the search filter.</div>
           </div>
         ) : (
-          <div className="fl-card glass">
+          <div className="fl-card card">
             <ul className="fl-list">
               {results.map((r) => {
                 const rp = String(r.path || '')
@@ -590,7 +635,7 @@ export default function FilesPanel() {
                     <span className="fl-date muted" title={dir || 'vault'}>
                       {dir || 'vault'}
                     </span>
-                    <span className="fl-size muted">{isDir ? '' : humanizeBytes(r.size)}</span>
+                    <span className="fl-size muted">{isDir ? 'Folder' : humanizeBytes(r.size)}</span>
                     <span className="fl-actions">
                       {!isDir && (
                         <button
@@ -629,7 +674,7 @@ export default function FilesPanel() {
           </div>
         )
       ) : sorted === null ? (
-        <div className="fl-card glass" aria-hidden="true">
+        <div className="fl-card card" aria-hidden="true">
           <div className="fl-list">
             {Array.from({ length: 6 }, (_, i) => (
               <div key={i} className="fl-row">
@@ -643,13 +688,19 @@ export default function FilesPanel() {
         </div>
       ) : sorted.length === 0 ? (
         <div className="empty">
-          <div className="btn iconbtn" aria-hidden="true">
+          <div className="empty-icon" aria-hidden="true">
             <Icon name="folder" size={22} />
           </div>
-          This folder is empty.
+          <div className="empty-title">This folder is empty</div>
+          <div className="empty-sub">
+            Drag and drop files here, or use Upload files / New folder above.
+          </div>
+          <button className="btn btn-primary" onClick={startUploadPick} disabled={uploading}>
+            <Icon name="upload" size={15} /> Upload files
+          </button>
         </div>
       ) : (
-        <div className="fl-card glass">
+        <div className="fl-card card">
           <ul className="fl-list">
             {sorted.map((e) => {
               const full = joinPath(path, e.name)
@@ -665,12 +716,9 @@ export default function FilesPanel() {
                     aria-label={'Select ' + e.name}
                   />
                   {isEditing ? (
-                    <form
-                      className="fl-edit"
-                      onSubmit={submitEdit}
-                    >
+                    <form className="fl-edit" onSubmit={submitEdit}>
                       <input
-                        className="fl-edit-input"
+                        className="input fl-edit-input"
                         value={editing.value}
                         onChange={(ev) =>
                           setEditing((cur) =>
@@ -694,7 +742,7 @@ export default function FilesPanel() {
                       />
                       <button
                         type="submit"
-                        className="btn iconbtn"
+                        className="btn iconbtn btn-primary"
                         disabled={editing.busy}
                         aria-label="Confirm"
                         title="Confirm"
@@ -724,29 +772,29 @@ export default function FilesPanel() {
                     </span>
                   )}
                   <span className="fl-date muted">{formatDate(e.modifiedAt)}</span>
-                  <span className="fl-size muted">{isDir ? '' : humanizeBytes(e.size)}</span>
-                    <span className="fl-actions">
-                      {!isDir && (
-                        <>
-                          <button
-                            className="btn iconbtn"
-                            onClick={() => setCodeFile(full)}
-                            aria-label={'Edit ' + e.name}
-                            title="Edit"
-                          >
-                            <Icon name="code" size={15} />
-                          </button>
-                          <a
-                            className="btn iconbtn"
-                            href={downloadUrl(full)}
-                            download={e.name}
-                            aria-label={'Download ' + e.name}
-                            title="Download"
-                          >
-                            <Icon name="download" size={15} />
-                          </a>
-                        </>
-                      )}
+                  <span className="fl-size muted">{isDir ? 'Folder' : humanizeBytes(e.size)}</span>
+                  <span className="fl-actions">
+                    {!isDir && (
+                      <>
+                        <button
+                          className="btn iconbtn"
+                          onClick={() => setCodeFile(full)}
+                          aria-label={'Edit ' + e.name}
+                          title="Edit text / code"
+                        >
+                          <Icon name="code" size={15} />
+                        </button>
+                        <a
+                          className="btn iconbtn"
+                          href={downloadUrl(full)}
+                          download={e.name}
+                          aria-label={'Download ' + e.name}
+                          title="Download"
+                        >
+                          <Icon name="download" size={15} />
+                        </a>
+                      </>
+                    )}
                     <button
                       className="btn iconbtn"
                       onClick={() => startEdit(e, 'rename')}
@@ -776,7 +824,7 @@ export default function FilesPanel() {
                     </button>
                     <button
                       className="btn iconbtn btn-danger"
-                      onClick={() => onDelete(e)}
+                      onClick={() => setPendingDelete({ name: e.name, full, force: false })}
                       aria-label={'Delete ' + e.name}
                       title="Delete"
                     >

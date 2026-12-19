@@ -1,66 +1,46 @@
-/* FilesPanel — panel-specific styles. Shared tokens/classes live in tokens.css. */
+/* FilesPanel — drive explorer, search, drag & drop upload, inline edits. */
 
 .fl-panel {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  border-radius: var(--radius);
 }
 
-.fl-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.fl-toolbar-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* Lock token bar (shown when a write needs the access token) */
-.fl-token-label {
-  flex: 1;
-  min-width: 150px;
-}
-.fl-token-input {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: var(--text);
-  border-radius: 9px;
-  padding: 7px 10px;
-  font-family: inherit;
-  font-size: 13px;
-  width: 170px;
-}
-.fl-token-input:focus-visible {
-  outline: 2px solid #fafafa;
-  outline-offset: 1px;
-}
-.fl-token-btn {
-  min-height: 34px;
-  padding: 6px 12px;
-  font-size: 12.5px;
-}
-
-/* Usage chips (from /api/files/usage) */
 .fl-usage {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
-.fl-usage .chip svg {
-  flex: none;
+
+.fl-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
 }
 
-/* Search box */
+.fl-toolbar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fl-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .fl-search {
   position: relative;
   display: flex;
   align-items: center;
+  gap: 8px;
 }
 .fl-search-ic {
   position: absolute;
@@ -69,97 +49,50 @@
   pointer-events: none;
 }
 .fl-search-input {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--line);
-  color: var(--text);
-  border-radius: 11px;
-  padding: 9px 12px 9px 32px;
-  font-family: inherit;
-  font-size: 13.5px;
-  width: 200px;
-}
-.fl-search-input::placeholder {
-  color: var(--muted);
-}
-.fl-search-input:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
-  border-color: rgba(255, 255, 255, 0.4);
-}
-.fl-search-clear {
-  cursor: pointer;
-  font-family: inherit;
-  background: none;
-  margin-left: 8px;
-}
-.fl-search-clear:hover {
-  color: var(--text);
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.04);
+  padding-left: 32px;
+  min-height: 38px;
+  width: 210px;
 }
 
-/* Upload progress text */
 .fl-progress {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-family: var(--mono);
   font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-/* Bulk bar (when items are selected) */
 .fl-bulk {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 14px;
 }
 .fl-bulk-count {
   font-size: 13px;
-  font-weight: 600;
-}
-.fl-bulk .btn {
-  min-height: 36px;
-  padding: 7px 12px;
-  font-size: 12.5px;
-}
-.fl-bulk a.btn {
-  text-decoration: none;
+  font-weight: 700;
+  margin-right: 4px;
 }
 
-/* Inline New Folder form */
 .fl-mkform {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 .fl-mkinput {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--line);
-  color: var(--text);
-  border-radius: 11px;
-  padding: 9px 12px;
-  font-family: inherit;
-  font-size: 13.5px;
-  min-width: 180px;
-}
-.fl-mkinput::placeholder {
-  color: var(--muted);
-}
-.fl-mkinput:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
-  border-color: rgba(255, 255, 255, 0.4);
+  min-height: 36px;
+  min-width: 170px;
 }
 
-/* Breadcrumb path bar */
 .fl-crumbs {
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
   overflow-x: auto;
-  padding: 3px 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
   scrollbar-width: none;
 }
 .fl-crumbs::-webkit-scrollbar {
@@ -173,33 +106,28 @@
   border: 0;
   color: var(--muted);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 6px 9px;
-  border-radius: 9px;
+  padding: 5px 8px;
+  border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.15s, background 0.15s;
+  transition: color var(--t-fast), background var(--t-fast);
 }
 .fl-crumb:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.05);
-}
-.fl-crumb:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
+  background: var(--surface-2);
 }
 .fl-crumb.is-current {
   color: var(--text);
 }
 .fl-sep {
   color: var(--muted);
-  opacity: 0.55;
+  opacity: 0.6;
   font-size: 12px;
   user-select: none;
 }
 
-/* Entries card */
 .fl-card {
   overflow: hidden;
 }
@@ -213,68 +141,47 @@
 
 .fl-row {
   display: grid;
-  grid-template-columns: auto minmax(140px, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(150px, 1fr) auto auto auto;
   align-items: center;
   gap: 10px;
   min-height: 48px;
-  padding: 0 10px;
+  padding: 4px 10px;
   border-radius: 10px;
-  transition: background 0.15s;
-}
-
-/* Per-row checkbox (bulk selection) */
-.fl-check {
-  width: 15px;
-  height: 15px;
-  flex: none;
-  accent-color: #fafafa;
-  cursor: pointer;
-}
-
-/* Inline rename / move / copy form inside a row */
-.fl-edit {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  padding: 6px 0;
-}
-.fl-edit-input {
-  flex: 1;
-  min-width: 0;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--line);
-  color: var(--text);
-  border-radius: 9px;
-  padding: 7px 10px;
-  font-family: inherit;
-  font-size: 13px;
-}
-.fl-edit-input::placeholder {
-  color: var(--muted);
-}
-.fl-edit-input:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
-  border-color: rgba(255, 255, 255, 0.4);
-}
-.fl-edit .iconbtn {
-  width: 32px;
-  min-height: 32px;
-  border-radius: 9px;
+  transition: background var(--t-fast);
 }
 .fl-row:hover {
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface-2);
 }
 .fl-row + .fl-row {
   border-top: 1px solid var(--line);
 }
 
+.fl-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.fl-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.fl-edit-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+}
+
 .fl-name {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-width: 0;
   background: none;
   border: 0;
@@ -282,7 +189,7 @@
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  padding: 8px 0;
+  padding: 6px 0;
   text-align: left;
   cursor: pointer;
 }
@@ -292,12 +199,11 @@
 .fl-nm {
   flex: 1 1 auto;
   min-width: 0;
-  white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
 .fl-ic-dir {
-  color: #d4d4d4;
+  color: var(--accent);
   flex: none;
 }
 .fl-ic-file {
@@ -313,31 +219,31 @@
   font-size: 12px;
   text-align: right;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .fl-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
-.fl-actions .btn {
-  text-decoration: none;
+.fl-actions .iconbtn {
+  width: 32px;
+  min-height: 32px;
 }
 
-/* Skeleton rows */
+/* Skeletons */
 .fl-sk-check {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 5px;
-  flex: none;
 }
 .fl-sk-ic {
   width: 17px;
   height: 17px;
   border-radius: 6px;
-  flex: none;
 }
 .fl-sk-line {
   height: 12px;
@@ -345,30 +251,28 @@
 }
 .fl-sk-dot {
   height: 12px;
-  width: 120px;
+  width: 110px;
   justify-self: end;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 680px) {
   .fl-date {
     display: none;
   }
   .fl-row {
-    grid-template-columns: auto minmax(140px, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 6px;
+    padding: 8px;
   }
   .fl-actions {
-    gap: 6px;
+    grid-column: 2 / -1;
+    justify-content: flex-start;
   }
-  /* touch targets stay thumb-sized even on the smallest phone */
-  .fl-actions .iconbtn {
-    width: 36px;
-    min-height: 36px;
-    border-radius: 9px;
-  }
-  .fl-actions .iconbtn:last-child {
-    margin-left: 2px;
+  .fl-search {
+    width: 100%;
   }
   .fl-search-input {
-    width: 150px;
+    width: 100%;
+    flex: 1;
   }
 }

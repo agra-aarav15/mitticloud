@@ -7,6 +7,7 @@ import {
   tokenHeaders,
   copyText,
   fetchBridgePairing,
+  fetchLockStatus,
   shareOrCopy,
   fetchStatus,
   fetchHostLan,
@@ -17,10 +18,6 @@ import {
 } from '../api.js'
 import './RemotePanel.css'
 
-// Remote — three plain steps: see this cloud from other devices, bring a
-// laptop's project here, and reach the SSH door (plain SSH clients, plus ZCode
-// and Cursor — their server is JavaScript, so MittiCloud runs it on the phone's
-// own Node).
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 const BATCH_FILES = 25
 const BATCH_BYTES = 40 * 1024 * 1024
@@ -77,8 +74,6 @@ function relPath(f) {
   return (parts.length > 1 ? parts.slice(1) : parts).join('/') || f.name
 }
 
-// --- DEVICES · pairing a laptop (the bridge, in plain words) ---
-
 function PairLaptop() {
   const [pair, setPair] = useState(null)
   useEffect(() => {
@@ -92,13 +87,13 @@ function PairLaptop() {
   }, [])
   if (!pair) return null
   return (
-    <div className="rp-pair glass">
+    <div className="rp-pair card">
       <div className="rp-pair-title">
-        <Icon name="link" size={14} /> Pair your laptop
+        <Icon name="terminal" size={15} /> Laptop CLI pairing command
       </div>
       <p className="muted">
-        On any laptop with Node, one command fills a memory with a whole project folder — the files
-        land here, resumable from any device.
+        Run this on any laptop with Node.js to push a project folder and coding-agent context into
+        a memory below.
       </p>
       <div className="rp-pair-cmd">
         <code>{pair.command}</code>
@@ -118,8 +113,6 @@ function PairLaptop() {
   )
 }
 
-// --- DEVICES · project memory (the bridge, in plain words) ---
-
 function ProjectMemory() {
   const [sessions, setSessions] = useState(null)
   const [name, setName] = useState('')
@@ -127,6 +120,7 @@ function ProjectMemory() {
   const [progress, setProgress] = useState('')
   const [resumed, setResumed] = useState(null)
   const [confirmId, setConfirmId] = useState(null)
+  const [confirmChatId, setConfirmChatId] = useState(null)
   const alive = useRef(true)
 
   const load = useCallback(() => {
@@ -191,7 +185,10 @@ function ProjectMemory() {
         done += batch.length
         setProgress('Uploading ' + done + '/' + usable.length)
       }
-      toast('Uploaded ' + usable.length + ' file(s)' + (tooBig.length ? ' — skipped ' + tooBig.length + ' over 5 MB' : ''), 'ok')
+      toast(
+        'Uploaded ' + usable.length + ' file(s)' + (tooBig.length ? ' — skipped ' + tooBig.length + ' over 5 MB' : ''),
+        'ok'
+      )
       load()
     } catch (err) {
       toast(err.message, 'err')
@@ -211,7 +208,7 @@ function ProjectMemory() {
       toast(
         copied
           ? 'Copied — paste it into your agent'
-          : "Couldn't copy — long-press the box below to copy it",
+          : "Couldn't copy — select from the box below",
         copied ? 'ok' : 'info'
       )
     } catch (err) {
@@ -223,10 +220,10 @@ function ProjectMemory() {
   }
 
   const doNewChat = async (s) => {
-    if (!window.confirm('Start a new chat for "' + s.name + '"? Context is kept, chat is cleared.')) return
     try {
       await newChat(s.id)
       toast('New chat started — context kept', 'ok')
+      setConfirmChatId(null)
       load()
     } catch (err) {
       toast(err.message, 'err')
@@ -253,7 +250,7 @@ function ProjectMemory() {
   const doDelete = async (s) => {
     if (confirmId !== s.id) {
       setConfirmId(s.id)
-      setTimeout(() => alive.current && setConfirmId(null), 3500)
+      setTimeout(() => alive.current && setConfirmId(null), 4000)
       return
     }
     try {
@@ -269,13 +266,10 @@ function ProjectMemory() {
   return (
     <div className="rp-memory">
       <PairLaptop />
-      <p className="rp-story muted">
-        Store your project files and coding-agent context on this phone. Resume your work from any
-        device — the <b>mitti-bridge</b> CLI on your laptop uses these same memories.
-      </p>
       <div className="rp-actions">
         <input
-          placeholder="Name a memory — like: my-store"
+          className="input"
+          placeholder="Name a memory (e.g. my-store)"
           value={name}
           maxLength={120}
           onChange={(e) => setName(e.target.value)}
@@ -290,21 +284,24 @@ function ProjectMemory() {
       {progress && <div className="rp-progress muted">{progress}</div>}
 
       {sessions === null ? (
-        <div className="rp-card glass" aria-hidden="true">
+        <div className="rp-card card" aria-hidden="true">
           <div className="skeleton rp-sk-line" style={{ width: 160 }} />
         </div>
       ) : sessions.length === 0 ? (
         <div className="empty">
-          <div className="btn iconbtn" aria-hidden="true">
+          <div className="empty-icon" aria-hidden="true">
             <Icon name="link" size={22} />
           </div>
-          No memories yet — create one, then fill it from your laptop with the mitti-bridge CLI or
-          the upload button.
+          <div className="empty-title">No project memories yet</div>
+          <div className="empty-sub">
+            Create one above, then sync a project folder from your laptop with{' '}
+            <code>mitti-bridge</code> or upload directly.
+          </div>
         </div>
       ) : (
         <div className="rp-cards stag">
           {sessions.map((s) => (
-            <section key={s.id} className="rp-card glass">
+            <section key={s.id} className="rp-card card">
               <div className="rp-card-head">
                 <div className="rp-card-title">
                   <span className="rp-name">{s.name}</span>
@@ -315,18 +312,23 @@ function ProjectMemory() {
                 </div>
                 <div className="rp-card-actions">
                   {confirmId === s.id ? (
-                    <button className="btn btn-danger" onClick={() => doDelete(s)}>
-                      Sure?
+                    <button className="btn btn-sm btn-danger" onClick={() => doDelete(s)}>
+                      Confirm delete
                     </button>
                   ) : (
-                    <button className="btn iconbtn btn-danger" aria-label={'Delete ' + s.name} onClick={() => doDelete(s)}>
+                    <button
+                      className="btn iconbtn btn-danger"
+                      aria-label={'Delete ' + s.name}
+                      onClick={() => doDelete(s)}
+                      title="Delete memory"
+                    >
                       <Icon name="trash" size={15} />
                     </button>
                   )}
                 </div>
               </div>
               <div className="rp-actions">
-                <label className="btn">
+                <label className="btn btn-sm">
                   <Icon name="upload" size={14} /> Upload folder
                   <input
                     type="file"
@@ -337,19 +339,28 @@ function ProjectMemory() {
                     onChange={(e) => doUpload(e, s.id)}
                   />
                 </label>
-                <button className="btn" disabled={busy} onClick={() => doResume(s)}>
-                  <Icon name="refresh" size={14} /> Copy context + chat
+                <button className="btn btn-sm" disabled={busy} onClick={() => doResume(s)}>
+                  <Icon name="copy" size={14} /> Copy context + chat
                 </button>
-                <button className="btn" disabled={busy} onClick={() => doDownload(s)}>
+                <button className="btn btn-sm" disabled={busy} onClick={() => doDownload(s)}>
                   <Icon name="download" size={14} /> Download
                 </button>
-                <button className="btn" disabled={busy} onClick={() => doNewChat(s)}>
-                  <Icon name="file" size={14} /> New chat
-                </button>
+                {confirmChatId === s.id ? (
+                  <>
+                    <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => doNewChat(s)}>
+                      Clear chat (keep context)
+                    </button>
+                    <button className="btn btn-sm" onClick={() => setConfirmChatId(null)}>
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button className="btn btn-sm" disabled={busy} onClick={() => setConfirmChatId(s.id)}>
+                    <Icon name="file" size={14} /> New chat
+                  </button>
+                )}
               </div>
-              {resumed && resumed.id === s.id && (
-                <pre className="rp-pre">{resumed.text}</pre>
-              )}
+              {resumed && resumed.id === s.id && <pre className="rp-pre">{resumed.text}</pre>}
             </section>
           ))}
         </div>
@@ -358,9 +369,7 @@ function ProjectMemory() {
   )
 }
 
-// --- REACH · the real addresses of this cloud ---
-
-function Reach() {
+function Reach({ onGoTo }) {
   const [status, setStatus] = useState(null)
   const [tunnel, setTunnel] = useState(null)
   const [lan, setLan] = useState(null)
@@ -384,12 +393,11 @@ function Reach() {
 
   const rows = []
   const ts = status && status.tailscale
-  if (ts && ts.running && ts.dnsName) rows.push({ label: 'Tailscale', url: 'https://' + ts.dnsName })
-  if (tunnel && tunnel.running && tunnel.url) rows.push({ label: 'Tunnel', url: tunnel.url })
-  // LAN IPs: /api/host/lan first (it knows the port), status readout as backup
+  if (ts && ts.running && ts.dnsName) rows.push({ label: 'Tailscale', url: 'https://' + ts.dnsName, tone: 'chip-ok' })
+  if (tunnel && tunnel.running && tunnel.url) rows.push({ label: 'Cloudflare Tunnel', url: tunnel.url, tone: 'chip-ok' })
   const lanUrls = (lan && lan.urls) || (status && status.device && status.device.lanUrls) || []
   for (const u of lanUrls) {
-    if (u && !rows.some((r) => r.url === u)) rows.push({ label: 'This network', url: u })
+    if (u && !rows.some((r) => r.url === u)) rows.push({ label: 'Same Wi-Fi', url: u, tone: 'chip-info' })
   }
 
   const copy = async (url) => {
@@ -405,9 +413,11 @@ function Reach() {
   return (
     <div className="rp-cards stag">
       {rows.map((r) => (
-        <div key={r.url} className="rp-card glass rp-reach-row">
+        <div key={r.url} className="rp-card card rp-reach-row">
           <div className="rp-reach-meta">
-            <span className="rp-name">{r.label}</span>
+            <span className={'chip ' + r.tone} style={{ alignSelf: 'flex-start' }}>
+              {r.label}
+            </span>
             <a className="rp-reach-url" href={r.url} target="_blank" rel="noreferrer">
               {r.url}
             </a>
@@ -434,30 +444,39 @@ function Reach() {
       ))}
 
       {!settled && rows.length === 0 && (
-        <div className="rp-card glass" aria-hidden="true">
+        <div className="rp-card card" aria-hidden="true">
           <div className="skeleton rp-sk-line" style={{ width: 200 }} />
         </div>
       )}
 
       {settled && rows.length === 0 && (
         <div className="empty">
-          <div className="btn iconbtn" aria-hidden="true">
+          <div className="empty-icon" aria-hidden="true">
             <Icon name="wifi" size={22} />
           </div>
-          No addresses yet — your cloud is only on this phone's screen until you connect it to the
-          network.
+          <div className="empty-title">Local only right now</div>
+          <div className="empty-sub">
+            Connect this device to Wi-Fi, Tailscale, or start a Cloudflare tunnel to reach it from
+            other devices.
+          </div>
         </div>
       )}
 
-      <div className="muted rp-note">Away from home? Turn on the tunnel — Host → Tools.</div>
+      {!(tunnel && tunnel.running) && (
+        <div className="rp-tunnel-hint">
+          <span className="muted">Need access outside your Wi-Fi?</span>
+          <button className="btn btn-sm" onClick={() => onGoTo && onGoTo('host')}>
+            <Icon name="cloud" size={14} /> Open Tunnel in Host
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
-// --- SSH door: the four fields an SSH client (including ZCode's wizard, on a
-//     VPS) asks for ---
-function SshCard() {
+function SshCard({ onGoTo }) {
   const [ssh, setSsh] = useState(null)
+  const [lock, setLock] = useState(null)
   const [busy, setBusy] = useState(false)
   const alive = useRef(true)
 
@@ -465,6 +484,9 @@ function SshCard() {
     fetchRemoteSsh()
       .then((d) => alive.current && setSsh(d))
       .catch(() => alive.current && setSsh(null))
+    fetchLockStatus()
+      .then((d) => alive.current && setLock(d))
+      .catch(() => alive.current && setLock(null))
   }, [])
 
   useEffect(() => {
@@ -499,50 +521,69 @@ function SshCard() {
   }
 
   if (!ssh) return null
+  const hasPassword = Boolean(lock && lock.locked)
   const fields = [
-    { label: 'Host', value: ssh.host },
-    { label: 'Port', value: ssh.port },
-    { label: 'Username', value: ssh.username },
-    { label: 'Password', value: 'your MittiCloud SSH password' }
+    { label: 'Host', value: ssh.host, copyable: true },
+    { label: 'Port', value: ssh.port, copyable: true },
+    { label: 'Username', value: ssh.username, copyable: true },
+    {
+      label: 'Password',
+      value: hasPassword ? 'Configured (your MittiCloud SSH password)' : 'Not set yet',
+      copyable: false
+    }
   ]
 
   return (
-    <div className="rp-card glass">
-      <div className="rp-name">
-        {ssh.enabled ? 'SSH is on' : 'SSH is off'}
-        <span className="muted"> — port {ssh.port}</span>
+    <div className="rp-card card">
+      <div className="rp-ssh-head">
+        <div className="rp-ssh-status">
+          <span className={'chip ' + (ssh.enabled ? 'chip-ok' : '')}>
+            {ssh.enabled ? 'Listening on :' + ssh.port : 'SSH Off'}
+          </span>
+          {lock && (
+            <span className={'chip ' + (hasPassword ? 'chip-ok' : 'chip-warn')}>
+              {hasPassword ? 'SSH password set' : 'No SSH password'}
+            </span>
+          )}
+        </div>
+        <div className="rp-reach-actions">
+          <button className="btn btn-sm btn-primary" onClick={toggle} disabled={busy}>
+            {busy ? <span className="spin" aria-hidden="true" /> : null}
+            {ssh.enabled ? 'Turn SSH off' : 'Turn SSH on'}
+          </button>
+          <button className="btn btn-sm" onClick={load}>
+            Check
+          </button>
+        </div>
       </div>
+
       <p className="muted rp-note">
-        {ssh.enabled
-          ? 'SSH is on. Plain SSH and SFTP clients connect now on the same Wi-Fi, and ZCode or Cursor can deploy their server here — MittiCloud runs it with the phone\'s Node.'
-          : 'Turn SSH on to let SSH clients connect — plain clients, and ZCode or Cursor.'}
+        Interactive SSH shell works for plain clients and ZCode/Cursor (runs with this device&apos;s
+        Node). SFTP mounts the vault read-only so remote clients cannot overwrite local data.
       </p>
-      <div className="rp-reach-meta">
+
+      <div className="rp-ssh-fields">
         {fields.map((f) => (
-          <div key={f.label} className="rp-reach-row">
-            <span className="rp-name">{f.label}</span>
-            <code>{String(f.value)}</code>
-            {f.label === 'Host' || f.label === 'Port' || f.label === 'Username' ? (
-              <button className="btn iconbtn" aria-label={'Copy the ' + f.label} title="Copy" onClick={() => copy(f.value, f.label)}>
+          <div key={f.label} className="rp-ssh-field">
+            <span className="rp-ssh-key muted">{f.label}</span>
+            <code className="rp-ssh-val">{String(f.value)}</code>
+            {f.copyable ? (
+              <button
+                className="btn iconbtn"
+                aria-label={'Copy ' + f.label}
+                title="Copy"
+                onClick={() => copy(f.value, f.label)}
+              >
                 <Icon name="copy" size={14} />
+              </button>
+            ) : !hasPassword && onGoTo ? (
+              <button className="btn btn-sm" onClick={() => onGoTo('status')}>
+                Set password
               </button>
             ) : null}
           </div>
         ))}
       </div>
-      <div className="rp-reach-actions">
-        <button className="btn btn-primary" onClick={toggle} disabled={busy}>
-          {ssh.enabled ? 'Turn SSH off' : 'Turn SSH on'}
-        </button>
-        <button className="btn" onClick={load}>
-          Check
-        </button>
-      </div>
-      <p className="muted rp-note">
-        Shell commands work; SFTP file access is read-only, so the door never writes back.
-        ZCode and Cursor deploy their server
-        over this door and run on the phone's Node.
-      </p>
     </div>
   )
 }
@@ -550,49 +591,53 @@ function SshCard() {
 export default function RemotePanel({ onGoTo }) {
   return (
     <div className="rp-panel">
-      <div className="rp-toolbar">
+      <div className="page-head">
         <div>
-          <div className="rp-title">Remote</div>
-          <div className="rp-subtitle muted">How other devices reach this cloud, and how your laptop joins it</div>
+          <h1 className="page-title">Remote &amp; SSH</h1>
+          <p className="page-sub">
+            Reach this cloud from other devices, open an SSH door, or sync coding-agent memories.
+          </p>
         </div>
       </div>
 
-      <p className="rp-story muted">
-        Remote is how other devices reach this cloud, and how you bring your laptop's project here.
-      </p>
-
-      <section className="rp-step-block">
+      <section className="rp-step-block card">
         <div className="rp-step-head">
           <span className="rp-step-no">1</span>
-          <span className="rp-name">See this cloud from another device</span>
+          <div>
+            <div className="rp-name">Reach this cloud from another device</div>
+            <div className="muted rp-note">Open any URL below on the same Wi-Fi, Tailscale, or tunnel.</div>
+          </div>
         </div>
-        <p className="muted rp-note">Same Wi-Fi only, unless the tunnel is on.</p>
-        <Reach />
+        <Reach onGoTo={onGoTo} />
       </section>
 
-      <section className="rp-step-block">
+      <section className="rp-step-block card">
         <div className="rp-step-head">
           <span className="rp-step-no">2</span>
-          <span className="rp-name">Bring your laptop's project here</span>
+          <div>
+            <div className="rp-name">Connect via SSH (plain clients, ZCode &amp; Cursor)</div>
+            <div className="muted rp-note">Turn on the SSH door and use the credentials below.</div>
+          </div>
         </div>
-        <ProjectMemory />
+        <SshCard onGoTo={onGoTo} />
+        <div>
+          <button className="btn btn-sm" onClick={() => onGoTo && onGoTo('guides')}>
+            <Icon name="shield" size={14} /> Read SSH &amp; ZCode guide
+          </button>
+        </div>
       </section>
 
-      <section className="rp-step-block">
+      <section className="rp-step-block card">
         <div className="rp-step-head">
           <span className="rp-step-no">3</span>
-          <span className="rp-name">Connect a coding agent (SSH)</span>
+          <div>
+            <div className="rp-name">Sync project memory (mitti-bridge)</div>
+            <div className="muted rp-note">
+              Store project folders and coding-agent context here so you can resume from any device.
+            </div>
+          </div>
         </div>
-        <p className="muted rp-note">
-          Plain SSH clients and SFTP connect to this cloud on the same Wi-Fi. ZCode and Cursor
-          work too: they upload their own server, and MittiCloud runs it with the phone's own
-          Node (their own Linux build cannot run on Android). Turn SSH on, then connect from the
-          laptop.
-        </p>
-        <SshCard />
-        <button className="btn btn-primary" onClick={() => onGoTo && onGoTo('guides')}>
-          Open the SSH guide
-        </button>
+        <ProjectMemory />
       </section>
     </div>
   )

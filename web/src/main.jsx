@@ -2,8 +2,11 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import './tokens.css'
 import App from './App.jsx'
+import { applyTheme, detectInitialTheme } from './theme.js'
 
-// A render error must not blank the whole app to black — show one honest card.
+applyTheme(detectInitialTheme())
+
+// A render error must not blank the whole app — show one honest recovery card.
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props)
@@ -22,7 +25,7 @@ class ErrorBoundary extends React.Component {
     if (!this.state.error) return this.props.children
     return (
       <div className="app">
-        <section className="glass" style={{ padding: '28px 24px' }}>
+        <section className="card" style={{ padding: '28px 24px' }}>
           <div className="brandname" style={{ marginBottom: 8 }}>
             Something broke in the dashboard
           </div>
@@ -34,11 +37,12 @@ class ErrorBoundary extends React.Component {
             style={{
               margin: '0 0 14px',
               padding: '10px 12px',
-              border: '1px solid rgba(255,255,255,0.12)',
+              border: '1px solid var(--line)',
               borderRadius: 10,
-              fontSize: 11.5,
+              background: 'var(--code-bg)',
+              fontSize: 12,
               overflowX: 'auto',
-              color: '#a3a3a3',
+              color: 'var(--text-2)'
             }}
           >
             {String(this.state.error && this.state.error.message)}

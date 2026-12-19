@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
-import { fetchPhotos, humanizeBytes, toast } from '../api.js'
+import { fetchPhotos, humanizeBytes, timeAgo, toast } from '../api.js'
+import { filterPhotos, stepLightboxIndex } from '../photoModel.js'
 import './PhotosPanel.css'
 
 async function j(res) {
@@ -9,7 +10,6 @@ async function j(res) {
   return d
 }
 
-// One request per photo — the endpoint answers {ok, duplicate, path}.
 const uploadOneReq = (file) => {
   const fd = new FormData()
   fd.append('photo', file)
@@ -26,7 +26,6 @@ const setFavoriteReq = (path, favorite) =>
 const deletePhotoReq = (path) =>
   fetch('/api/photos?path=' + encodeURIComponent(path), { method: 'DELETE' }).then(j)
 
-// Selective deletion: one request carrying every picked path.
 const bulkDeleteReq = (paths) =>
   fetch('/api/photos/delete', {
     method: 'POST',
@@ -37,12 +36,17 @@ const bulkDeleteReq = (paths) =>
 const PHOTOS_ARCHIVE_URL = '/api/photos/archive'
 
 export default function PhotosPanel() {
-  const [photos, setPhotos] = useState(null) // null = first load (skeletons)
+  const [photos, setPhotos] = useState(null)
+  const [filter, setFilter] = useState('all') // 'all' | 'favorites'
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState('')
+  const [dragging, setDragging] = useState(false)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
+  const [confirmBulk, setConfirmBulk] = useState(false)
+  const [confirmOne, setConfirmOne] = useState(null) // photo path awaiting confirm
   const [deleting, setDeleting] = useState(false)
+  const [lightboxPath, setLightboxPath] = useState(null)
   const inputRef = useRef(null)
   const mountedRef = useRef(true)
 
@@ -66,59 +70,79 @@ export default function PhotosPanel() {
     }
   }, [load])
 
-  // Upload loop: one POST per photo, then a duplicates-skipped toast at the end.
+  const uploadFiles = useCallback(
+    async (files) => {
+      const imgs = Array.from(files || []).filter(
+        (f) => !f.type || f.type.startsWith('image/')
+      )
+      if (!imgs.length) {
+        toast('Pick image files to upload to your vault.', 'info')
+        return
+      }
+      setUploading(true)
+      let ok = 0
+      let dup = 0
+      let failed = 0
+      let firstErr = ''
+      for (let i = 0; i < imgs.length; i++) {
+        if (mountedRef.current) setProgress('Uploading ' + (i + 1) + '/' + imgs.length)
+        try {
+          const r = await uploadOneReq(imgs[i])
+          if (r && r.duplicate) dup++
+          else ok++
+        } catch (err) {
+          failed++
+          if (!firstErr) firstErr = err && err.message ? err.message : ''
+        }
+      }
+      if (mountedRef.current) {
+        setUploading(false)
+        setProgress('')
+      }
+      if (ok) {
+        toast(
+          ok + (ok === 1 ? ' photo uploaded' : ' photos uploaded') + (dup ? ' · ' + dup + ' duplicates skipped' : ''),
+          'ok'
+        )
+      } else if (dup) {
+        toast(dup === 1 ? '1 duplicate skipped' : dup + ' duplicates skipped', 'info')
+      }
+      if (failed) {
+        toast(
+          (failed === 1 ? '1 upload failed' : failed + ' uploads failed') + (firstErr ? ': ' + firstErr : ''),
+          'err'
+        )
+      }
+      load()
+    },
+    [load]
+  )
+
   const onPick = async (e) => {
     const files = Array.from(e.target.files || [])
-    e.target.value = '' // allow re-picking the same file later
+    e.target.value = ''
     if (!files.length) return
-    setUploading(true)
-    let ok = 0
-    let dup = 0
-    let failed = 0
-    let firstErr = ''
-    for (let i = 0; i < files.length; i++) {
-      if (mountedRef.current) setProgress('Uploading ' + (i + 1) + '/' + files.length)
-      try {
-        const r = await uploadOneReq(files[i])
-        if (r && r.duplicate) dup++
-        else ok++
-      } catch (err) {
-        failed++
-        if (!firstErr) firstErr = err && err.message ? err.message : ''
-      }
-    }
-    if (mountedRef.current) {
-      setUploading(false)
-      setProgress('')
-    }
-    if (ok) {
-      toast(
-        ok + (ok === 1 ? ' photo uploaded' : ' photos uploaded') + (dup ? ' · ' + dup + ' duplicates skipped' : ''),
-        'ok'
-      )
-    } else if (dup) {
-      toast(dup === 1 ? '1 duplicate skipped' : dup + ' duplicates skipped', 'info')
-    }
-    if (failed)
-      toast(
-        (failed === 1 ? '1 upload failed' : failed + ' uploads failed') + (firstErr ? ': ' + firstErr : ''),
-        'err'
-      )
-    load()
+    await uploadFiles(files)
   }
 
-  const onDelete = async (p) => {
-    if (!window.confirm('Delete "' + p.name + '"? This cannot be undone.')) return
+  const onDeleteConfirmed = async (p) => {
+    setDeleting(true)
     try {
       await deletePhotoReq(p.path)
       toast('Photo deleted', 'ok')
+      setConfirmOne(null)
+      if (lightboxPath === p.path) {
+        const next = stepLightboxIndex(visiblePhotos, p.path, 1)
+        setLightboxPath(next && next.path !== p.path ? next.path : null)
+      }
       load()
     } catch (err) {
       toast(err && err.message ? err.message : 'Could not delete the photo.', 'err')
+    } finally {
+      if (mountedRef.current) setDeleting(false)
     }
   }
 
-  // Selective deletion: checkboxes on every tile, one confirm, one request.
   const toggleSel = (path) => {
     setSelected((s) => {
       const next = new Set(s)
@@ -128,24 +152,21 @@ export default function PhotosPanel() {
     })
   }
 
-  const toggleAll = () => {
-    setSelected((s) => (s.size === count ? new Set() : new Set((photos || []).map((p) => p.path))))
-  }
-
   const exitSelect = () => {
     setSelecting(false)
     setSelected(new Set())
+    setConfirmBulk(false)
   }
 
   const onBulkDelete = async () => {
     const paths = Array.from(selected)
     if (!paths.length) return
-    if (!window.confirm('Delete ' + paths.length + ' photos? This cannot be undone.')) return
     setDeleting(true)
     try {
       const r = await bulkDeleteReq(paths)
       toast(
-        r.deleted + (r.deleted === 1 ? ' photo deleted' : ' photos deleted') +
+        r.deleted +
+          (r.deleted === 1 ? ' photo deleted' : ' photos deleted') +
           (r.missing && r.missing.length ? ' · ' + r.missing.length + ' already gone' : ''),
         'ok'
       )
@@ -154,11 +175,10 @@ export default function PhotosPanel() {
     } catch (err) {
       toast(err && err.message ? err.message : 'Could not delete the photos.', 'err')
     } finally {
-      setDeleting(false)
+      if (mountedRef.current) setDeleting(false)
     }
   }
 
-  // Optimistic favorite toggle; reverts on failure.
   const toggleFav = async (p) => {
     const next = !p.favorite
     setPhotos((ps) => (ps || []).map((x) => (x.path === p.path ? { ...x, favorite: next } : x)))
@@ -171,18 +191,19 @@ export default function PhotosPanel() {
     }
   }
 
-  // Inside the Android app the phone itself picks and streams the photos, so
-  // the upload survives whatever Android does to this WebView while the
-  // picker is open. Desktop keeps the plain file input.
-  const native = typeof window !== 'undefined' && window.MittiCloud && window.MittiCloud.pickPhotos
-    ? window.MittiCloud
-    : null
+  // Android native picker bridge
+  const native =
+    typeof window !== 'undefined' && window.MittiCloud && window.MittiCloud.pickPhotos
+      ? window.MittiCloud
+      : null
 
   const startPick = () => {
     if (native) {
       setUploading(true)
       native.pickPhotos()
-    } else if (inputRef.current) inputRef.current.click()
+    } else if (inputRef.current) {
+      inputRef.current.click()
+    }
   }
 
   useEffect(() => {
@@ -207,15 +228,95 @@ export default function PhotosPanel() {
     }
   }, [load])
 
-  const count = photos ? photos.length : 0
+  const allCount = photos ? photos.length : 0
+  const favCount = useMemo(
+    () => (photos ? photos.filter((p) => Boolean(p.favorite)).length : 0),
+    [photos]
+  )
+  const visiblePhotos = useMemo(() => filterPhotos(photos, filter), [photos, filter])
+  const lightboxPhoto = useMemo(
+    () => (lightboxPath ? visiblePhotos.find((p) => p.path === lightboxPath) || null : null),
+    [visiblePhotos, lightboxPath]
+  )
+
+  useEffect(() => {
+    if (!lightboxPhoto) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setLightboxPath(null)
+        setConfirmOne(null)
+      } else if (e.key === 'ArrowRight') {
+        const next = stepLightboxIndex(visiblePhotos, lightboxPhoto.path, 1)
+        if (next) setLightboxPath(next.path)
+        setConfirmOne(null)
+      } else if (e.key === 'ArrowLeft') {
+        const prev = stepLightboxIndex(visiblePhotos, lightboxPhoto.path, -1)
+        if (prev) setLightboxPath(prev.path)
+        setConfirmOne(null)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightboxPhoto, visiblePhotos])
+
+  const toggleAll = () => {
+    setSelected((s) =>
+      s.size === visiblePhotos.length ? new Set() : new Set(visiblePhotos.map((p) => p.path))
+    )
+  }
 
   return (
-    <div className={'ph-panel' + (selecting ? ' ph-selecting' : '')}>
-      <div className="ph-toolbar">
+    <div
+      className={'ph-panel' + (selecting ? ' ph-selecting' : '') + (dragging ? ' drop-active' : '')}
+      onDragOver={(e) => {
+        e.preventDefault()
+        if (!dragging) setDragging(true)
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDragging(false)
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          uploadFiles(e.dataTransfer.files)
+        }
+      }}
+    >
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Photo Vault</h1>
+          <p className="page-sub">
+            Private photos stored only on this device — automatic duplicate skipping and ZIP export.
+          </p>
+        </div>
+        {photos && (
+          <div className="ph-seg" role="tablist" aria-label="Filter photos">
+            <button
+              role="tab"
+              aria-selected={filter === 'all'}
+              className={'ph-seg-btn' + (filter === 'all' ? ' is-on' : '')}
+              onClick={() => setFilter('all')}
+            >
+              All ({allCount})
+            </button>
+            <button
+              role="tab"
+              aria-selected={filter === 'favorites'}
+              className={'ph-seg-btn' + (filter === 'favorites' ? ' is-on' : '')}
+              onClick={() => setFilter('favorites')}
+            >
+              Favorites ({favCount})
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="ph-toolbar card">
         <div className="ph-actions">
           <button className="btn btn-primary" onClick={startPick} disabled={uploading || selecting}>
-            {uploading ? <span className="ph-spinner" aria-hidden="true" /> : <Icon name="upload" size={16} />}
-            {uploading ? 'Uploading...' : 'Upload Photos'}
+            {uploading ? <span className="spin" aria-hidden="true" /> : <Icon name="upload" size={16} />}
+            {uploading ? 'Uploading…' : 'Upload Photos'}
           </button>
           <input
             ref={inputRef}
@@ -232,36 +333,44 @@ export default function PhotosPanel() {
             <Icon name="refresh" size={16} />
             Refresh
           </button>
-          <a className="btn" href={PHOTOS_ARCHIVE_URL}>
-            <Icon name="download" size={16} />
-            Download all
-          </a>
-          {count > 0 && !selecting && (
+          {allCount > 0 && (
+            <a className="btn" href={PHOTOS_ARCHIVE_URL}>
+              <Icon name="download" size={16} />
+              Download all
+            </a>
+          )}
+          {visiblePhotos.length > 0 && !selecting && (
             <button className="btn" onClick={() => setSelecting(true)}>
               <Icon name="check" size={16} />
               Select
             </button>
           )}
         </div>
-        {photos && (
-          <span className="ph-count muted">
-            {count === 1 ? '1 photo' : count + ' photos'}
-          </span>
-        )}
+        <span className="ph-drop-hint muted">Drag &amp; drop images anywhere here</span>
       </div>
 
       {selecting && (
-        <div className="ph-selectbar">
+        <div className="ph-selectbar card">
           <span className="ph-sel-count">{selected.size} selected</span>
           <div className="ph-actions">
-            <button className="btn" onClick={toggleAll} disabled={deleting}>
-              {selected.size === count ? 'Select none' : 'Select all'}
+            <button className="btn btn-sm" onClick={toggleAll} disabled={deleting}>
+              {selected.size === visiblePhotos.length ? 'Select none' : 'Select all'}
             </button>
-            <button className="btn btn-danger" onClick={onBulkDelete} disabled={!selected.size || deleting}>
-              <Icon name="trash" size={16} />
-              {deleting ? 'Deleting...' : 'Delete selected'}
-            </button>
-            <button className="btn" onClick={exitSelect} disabled={deleting}>
+            {confirmBulk ? (
+              <button className="btn btn-sm btn-danger" onClick={onBulkDelete} disabled={deleting}>
+                {deleting ? 'Deleting…' : 'Confirm delete (' + selected.size + ')'}
+              </button>
+            ) : (
+              <button
+                className="btn btn-sm btn-danger"
+                onClick={() => setConfirmBulk(true)}
+                disabled={!selected.size || deleting}
+              >
+                <Icon name="trash" size={15} />
+                Delete selected
+              </button>
+            )}
+            <button className="btn btn-sm" onClick={exitSelect} disabled={deleting}>
               Cancel
             </button>
           </div>
@@ -271,78 +380,216 @@ export default function PhotosPanel() {
       {photos === null ? (
         <div className="ph-grid" aria-hidden="true">
           {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="ph-tile glass">
+            <div key={i} className="ph-tile card">
               <div className="skeleton ph-sk" />
             </div>
           ))}
         </div>
-      ) : count === 0 ? (
-        <div className="ph-empty">
-          <div className="ph-empty-icon" aria-hidden="true">
-            <Icon name="image" size={26} />
+      ) : allCount === 0 ? (
+        <div className="empty">
+          <div className="empty-icon" aria-hidden="true">
+            <Icon name="image" size={24} />
           </div>
-          <div className="ph-empty-title">Your vault is empty</div>
-          <div className="ph-empty-sub muted">
-            Every photo you upload lives on this phone — private, unlimited, free. Upload once,
-            safe forever.
+          <div className="empty-title">Your photo vault is empty</div>
+          <div className="empty-sub">
+            Upload photos from your phone or laptop. Duplicates are skipped automatically and files
+            stay privately on this device.
           </div>
           <button className="btn btn-primary" onClick={startPick} disabled={uploading}>
             <Icon name="upload" size={15} /> Upload your first photos
           </button>
         </div>
+      ) : visiblePhotos.length === 0 ? (
+        <div className="empty">
+          <div className="empty-icon" aria-hidden="true">
+            <Icon name="star" size={22} />
+          </div>
+          <div className="empty-title">No favorites yet</div>
+          <div className="empty-sub">Tap the star icon on any photo to pin it here.</div>
+          <button className="btn" onClick={() => setFilter('all')}>
+            Show all photos
+          </button>
+        </div>
       ) : (
         <div className="ph-grid">
-          {photos.map((p) => (
-            <figure
-              key={p.path}
-              className={'ph-tile glass' + (selected.has(p.path) ? ' is-sel' : '')}
-              onClick={selecting ? () => toggleSel(p.path) : undefined}
-            >
-              <div className="ph-media">
-                <img src={p.url} alt={p.name} loading="lazy" />
-                {selecting ? (
+          {visiblePhotos.map((p) => {
+            const isSel = selected.has(p.path)
+            const awaitingDel = confirmOne === p.path
+            return (
+              <figure
+                key={p.path}
+                className={'ph-tile card' + (isSel ? ' is-sel' : '')}
+                onClick={
+                  selecting
+                    ? () => toggleSel(p.path)
+                    : () => {
+                        setConfirmOne(null)
+                        setLightboxPath(p.path)
+                      }
+                }
+              >
+                <div className="ph-media">
+                  <img src={p.url} alt={p.name} loading="lazy" />
+                  {selecting ? (
+                    <button
+                      type="button"
+                      className={'ph-sel' + (isSel ? ' is-sel' : '')}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        toggleSel(p.path)
+                      }}
+                      aria-label={(isSel ? 'Deselect ' : 'Select ') + p.name}
+                      aria-pressed={isSel}
+                      title={isSel ? 'Deselect' : 'Select'}
+                    >
+                      <Icon name="check" size={15} />
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className={'ph-star' + (p.favorite ? ' is-fav' : '')}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          toggleFav(p)
+                        }}
+                        aria-label={(p.favorite ? 'Remove from favorites: ' : 'Add to favorites: ') + p.name}
+                        aria-pressed={Boolean(p.favorite)}
+                        title={p.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                      >
+                        <Icon name="star" size={15} />
+                      </button>
+                      {awaitingDel ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger ph-del-confirm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onDeleteConfirmed(p)
+                          }}
+                          disabled={deleting}
+                        >
+                          Sure?
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn iconbtn btn-danger ph-del"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setConfirmOne(p.path)
+                          }}
+                          aria-label={'Delete ' + p.name}
+                          title="Delete"
+                        >
+                          <Icon name="trash" size={14} />
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+                <figcaption className="ph-meta">
+                  <span className="ph-name" title={p.name}>
+                    {p.name}
+                  </span>
+                  <span className="ph-size muted">{humanizeBytes(p.size)}</span>
+                </figcaption>
+              </figure>
+            )
+          })}
+        </div>
+      )}
+
+      {lightboxPhoto && (
+        <div
+          className="ph-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={'Viewing ' + lightboxPhoto.name}
+          onClick={() => {
+            setLightboxPath(null)
+            setConfirmOne(null)
+          }}
+        >
+          <div className="ph-lb-card card" onClick={(e) => e.stopPropagation()}>
+            <header className="ph-lb-head">
+              <div className="ph-lb-title-wrap">
+                <div className="ph-lb-title">{lightboxPhoto.name}</div>
+                <div className="ph-lb-sub muted">
+                  {humanizeBytes(lightboxPhoto.size)}
+                  {lightboxPhoto.uploadedAt ? ' · ' + timeAgo(lightboxPhoto.uploadedAt) : ''}
+                </div>
+              </div>
+              <div className="ph-lb-actions">
+                <button
+                  className={'btn btn-sm' + (lightboxPhoto.favorite ? ' chip-accent' : '')}
+                  onClick={() => toggleFav(lightboxPhoto)}
+                >
+                  <Icon name="star" size={14} />
+                  {lightboxPhoto.favorite ? 'Favorited' : 'Favorite'}
+                </button>
+                <a className="btn btn-sm" href={lightboxPhoto.url} download={lightboxPhoto.name}>
+                  <Icon name="download" size={14} /> Download
+                </a>
+                {confirmOne === lightboxPhoto.path ? (
                   <button
-                    className={'ph-sel' + (selected.has(p.path) ? ' is-sel' : '')}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      toggleSel(p.path)
-                    }}
-                    aria-label={(selected.has(p.path) ? 'Deselect ' : 'Select ') + p.name}
-                    aria-pressed={selected.has(p.path)}
-                    title={selected.has(p.path) ? 'Deselect' : 'Select'}
+                    className="btn btn-sm btn-danger"
+                    onClick={() => onDeleteConfirmed(lightboxPhoto)}
+                    disabled={deleting}
                   >
-                    <Icon name="check" size={15} />
+                    {deleting ? 'Deleting…' : 'Confirm delete'}
                   </button>
                 ) : (
-                  <>
-                    <button
-                      className={'ph-star' + (p.favorite ? ' is-fav' : '')}
-                      onClick={() => toggleFav(p)}
-                      aria-label={(p.favorite ? 'Remove from favorites: ' : 'Add to favorites: ') + p.name}
-                      aria-pressed={Boolean(p.favorite)}
-                      title={p.favorite ? 'Remove from favorites' : 'Add to favorites'}
-                    >
-                      <Icon name="star" size={15} />
-                    </button>
-                    <button
-                      className="btn iconbtn btn-danger ph-del"
-                      onClick={() => onDelete(p)}
-                      aria-label={'Delete ' + p.name}
-                      title="Delete"
-                    >
-                      <Icon name="trash" size={15} />
-                    </button>
-                  </>
+                  <button
+                    className="btn btn-sm btn-danger"
+                    onClick={() => setConfirmOne(lightboxPhoto.path)}
+                  >
+                    <Icon name="trash" size={14} /> Delete
+                  </button>
                 )}
+                <button
+                  className="btn iconbtn"
+                  onClick={() => {
+                    setLightboxPath(null)
+                    setConfirmOne(null)
+                  }}
+                  aria-label="Close photo viewer"
+                >
+                  <Icon name="x" size={16} />
+                </button>
               </div>
-              <figcaption className="ph-meta">
-                <span className="ph-name" title={p.name}>
-                  {p.name}
-                </span>
-                <span className="ph-size muted">{humanizeBytes(p.size)}</span>
-              </figcaption>
-            </figure>
-          ))}
+            </header>
+
+            <div className="ph-lb-stage">
+              {visiblePhotos.length > 1 && (
+                <button
+                  className="ph-lb-nav is-prev"
+                  onClick={() => {
+                    const prev = stepLightboxIndex(visiblePhotos, lightboxPhoto.path, -1)
+                    if (prev) setLightboxPath(prev.path)
+                    setConfirmOne(null)
+                  }}
+                  aria-label="Previous photo"
+                >
+                  <Icon name="chevronLeft" size={20} />
+                </button>
+              )}
+              <img src={lightboxPhoto.url} alt={lightboxPhoto.name} />
+              {visiblePhotos.length > 1 && (
+                <button
+                  className="ph-lb-nav is-next"
+                  onClick={() => {
+                    const next = stepLightboxIndex(visiblePhotos, lightboxPhoto.path, 1)
+                    if (next) setLightboxPath(next.path)
+                    setConfirmOne(null)
+                  }}
+                  aria-label="Next photo"
+                >
+                  <Icon name="chevronRight" size={20} />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
