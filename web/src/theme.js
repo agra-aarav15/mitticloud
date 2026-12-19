@@ -36,7 +36,7 @@ export function detectInitialTheme() {
 }
 
 export function themeColorMeta(theme) {
-  return theme === 'light' ? '#f6f4ef' : '#111110'
+  return theme === 'light' ? '#ffffff' : '#000000'
 }
 
 export function applyTheme(theme, doc = typeof document !== 'undefined' ? document : null) {

@@ -42,8 +42,8 @@ test('theme helpers resolve stored preference, fallback to system, and toggle cl
 
   assert.equal(nextTheme('dark'), 'light');
   assert.equal(nextTheme('light'), 'dark');
-  assert.equal(themeColorMeta('light'), '#f6f4ef');
-  assert.equal(themeColorMeta('dark'), '#111110');
+  assert.equal(themeColorMeta('light'), '#ffffff');
+  assert.equal(themeColorMeta('dark'), '#000000');
 });
 
 test('homeModel picks Tailscale > tunnel > LAN > origin and computes onboarding progress', () => {

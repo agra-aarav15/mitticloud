@@ -55,7 +55,7 @@
   font-family: var(--mono);
   font-size: 12px;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 .hs-progress {
@@ -81,7 +81,7 @@
   display: inline-flex;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 .hs-kind-btn {
@@ -92,7 +92,7 @@
   padding: 6px 12px;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-family: inherit;
   font-size: 12.5px;
@@ -212,7 +212,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--code-bg);
   color: var(--text);
@@ -235,7 +235,7 @@
   border-left: 3px solid var(--warn);
   background: var(--warn-soft);
   padding: 7px 11px;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 2px 2px 0;
 }
 
 .hs-btnrow {
@@ -262,7 +262,7 @@
 /* Site preview */
 .hs-preview {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   height: 240px;
   background: #ffffff;
@@ -278,7 +278,7 @@
   margin: 0;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--code-bg);
   color: var(--text-2);
   font-family: var(--mono);
@@ -313,7 +313,7 @@
   gap: 8px;
   padding: 12px;
   border: 1px dashed var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 .hs-env-row {
@@ -376,7 +376,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
@@ -394,7 +394,7 @@
 .tools-site {
   min-height: 36px;
   padding: 6px 10px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--text);
@@ -437,7 +437,7 @@
   border: 1px solid var(--line);
   background: var(--code-bg);
   color: var(--text);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 8px 11px;
   font-size: 12.5px;
   font-family: var(--mono);
@@ -462,7 +462,7 @@
   flex-direction: column;
   gap: 8px;
   border: 1px solid var(--ok-border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   padding: 12px;
   background: var(--ok-soft);
 }
@@ -501,7 +501,7 @@
   min-height: 30px;
   padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--text);
   font-family: inherit;

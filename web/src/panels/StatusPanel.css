@@ -11,7 +11,7 @@
   align-items: center;
   gap: 9px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   color: var(--danger-text);
   border: 1px solid var(--danger-border);
@@ -141,13 +141,13 @@
 }
 .st-bar {
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--track);
   overflow: hidden;
 }
 .st-bar-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   transition: width 0.8s var(--ease);
 }
@@ -256,7 +256,7 @@
 .st-sk-btn {
   width: 82px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 .st-sk-line {
   height: 12px;

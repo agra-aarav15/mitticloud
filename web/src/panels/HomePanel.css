@@ -78,7 +78,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 10px 12px;
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--line);
   min-width: 0;
@@ -106,7 +106,7 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 10px 13px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--code-bg);
 }
@@ -199,7 +199,7 @@
 .hm-tile-icon {
   width: 38px;
   height: 38px;
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   flex: none;
@@ -282,13 +282,13 @@
 
 .hm-progress-track {
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--track);
   overflow: hidden;
 }
 .hm-progress-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   transition: width 0.5s var(--ease);
 }
