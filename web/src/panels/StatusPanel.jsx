@@ -217,18 +217,21 @@ export default function StatusPanel() {
   }
 
   if (loading) {
+    // The head is real from the first frame: the page always names itself, and
+    // only the readings it is waiting on are skeletons. A slow first read must
+    // never look like an empty app.
     return (
       <div className="st-panel">
-        <div className="page-head" aria-hidden="true">
+        <div className="page-head">
           <div>
-            <div className="skeleton st-sk-title" />
-            <div className="skeleton st-sk-sub" />
+            <h1 className="page-title">System Overview</h1>
+            <p className="page-sub">Live hardware health, SSH security, backups, and automations.</p>
           </div>
-          <div className="skeleton st-sk-btn" />
+          <div className="skeleton st-sk-btn" aria-hidden="true" />
         </div>
-        <div className="st-grid" aria-hidden="true">
+        <div className="st-grid" aria-busy="true" aria-label="Loading system readings">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="st-card card">
+            <div key={i} className="st-card card" aria-hidden="true">
               <div className="skeleton st-sk-line" style={{ width: 84 }} />
               <div className="skeleton st-sk-big" style={{ width: 140 }} />
               <div className="skeleton st-sk-line" style={{ width: '70%' }} />

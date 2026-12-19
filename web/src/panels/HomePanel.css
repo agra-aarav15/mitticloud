@@ -43,10 +43,10 @@
 
 .hm-title {
   margin: 0;
-  font-size: clamp(25px, 4vw, 35px);
+  font-size: clamp(32px, 5.2vw, 46px);
   font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.12;
+  letter-spacing: -0.045em;
+  line-height: 1.03;
 }
 
 .hm-lede {
@@ -204,25 +204,12 @@
   place-items: center;
   flex: none;
 }
-.hm-tile-icon.is-clay {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid var(--accent-border);
-}
-.hm-tile-icon.is-blue {
-  background: var(--info-soft);
-  color: var(--info);
-  border: 1px solid var(--info-border);
-}
-.hm-tile-icon.is-green {
-  background: var(--ok-soft);
-  color: var(--ok);
-  border: 1px solid var(--ok-border);
-}
-.hm-tile-icon.is-amber {
-  background: var(--warn-soft);
-  color: var(--warn);
-  border: 1px solid var(--warn-border);
+/* Monochrome chrome: one icon treatment for every tile, so the only colour on
+   the page is a real status signal. */
+.hm-tile-icon {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line-strong);
 }
 .hm-tile-body {
   display: flex;

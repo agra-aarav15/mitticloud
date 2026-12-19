@@ -997,7 +997,7 @@ export default function HostPanel() {
                       aria-hidden="true"
                     />
                     <span className="hs-name">{site.name}</span>
-                    <span className="chip chip-ok">Static site</span>
+                    <span className="chip">Static site</span>
                     <span className="chip">
                       {files} {files === 1 ? 'file' : 'files'}
                     </span>

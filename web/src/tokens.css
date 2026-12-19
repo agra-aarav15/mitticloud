@@ -303,10 +303,12 @@ a {
   border-color: var(--line-strong);
   color: var(--text);
 }
+/* "Live" is the normal state, so it is chrome, not a signal: monochrome.
+   Only the abnormal state (offline) keeps a semantic colour. */
 .status-pill.is-live {
-  border-color: var(--ok-border);
-  background: var(--ok-soft);
-  color: var(--ok-text);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text);
 }
 .status-pill.is-off {
   border-color: var(--warn-border);
@@ -737,12 +739,14 @@ a {
 }
 
 /* Live Pulse Dot */
+/* Live dot is monochrome on purpose: it marks presence, not health. Health has
+   its own ok / warn / danger colours, which are the only colour in the shell. */
 .livedot {
   display: inline-block;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--ok);
+  background: var(--accent);
   position: relative;
   flex: none;
 }
@@ -751,8 +755,8 @@ a {
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 1.5px solid var(--ok);
-  opacity: 0.6;
+  border: 1px solid var(--accent);
+  opacity: 0.5;
   animation: ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 @keyframes ping {
@@ -874,7 +878,9 @@ a {
     font-size: 14px;
   }
   .app {
-    padding: 0 16px calc(96px + env(safe-area-inset-bottom, 0px));
+    /* 58px tab bar + a 24px breathing gap, so the last card never sits under
+       the fixed bar at the bottom of a scroll. */
+    padding: 0 16px calc(118px + env(safe-area-inset-bottom, 0px));
     gap: 16px;
   }
   .topbar {
@@ -928,11 +934,22 @@ a {
     border-top: 2px solid transparent;
     margin-bottom: 0;
   }
+  /* Press feedback the finger can feel: the bar dips under the thumb. */
+  .tab:active {
+    background: var(--surface-2);
+  }
   .tab.active {
     border-top-color: var(--accent);
+    color: var(--text);
   }
+  /* Big type on the small screen: the page name is the first thing read. */
   .page-title {
-    font-size: 26px;
+    font-size: 31px;
+    letter-spacing: -0.05em;
+  }
+  .page-sub {
+    font-size: 13.5px;
+    margin-top: 6px;
   }
   .foot {
     display: none;

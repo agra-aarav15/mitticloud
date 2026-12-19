@@ -35,6 +35,7 @@ import {
   FILES_DIR,
 } from './lib/paths.js';
 import { getLanIPs } from './lib/net.js';
+import { warmBattery } from './lib/battery.js';
 import { set as storeSet } from './lib/store.js';
 
 const PORT = Number.parseInt(process.env.PORT || '', 10) || 7333;
@@ -151,6 +152,9 @@ if (IS_MAIN) {
     } catch {
       // never block boot on the state file
     }
+    // Warm the battery probe so the first /api/status is instant, not a
+    // PowerShell cold start.
+    warmBattery();
   });
 
   // Graceful shutdown: SIGINT/SIGTERM stop accepting connections, finish

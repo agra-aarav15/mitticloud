@@ -119,7 +119,7 @@ export default function App() {
                 <span className="brandname">MittiCloud</span>
                 {version && <span className="chip">{version}</span>}
               </div>
-              <div className="tagline">Private personal cloud · zero subscriptions</div>
+              <div className="tagline">The phone is your laptop and server</div>
             </div>
           </button>
 

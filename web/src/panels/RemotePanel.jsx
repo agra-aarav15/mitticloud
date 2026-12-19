@@ -393,8 +393,10 @@ function Reach({ onGoTo }) {
 
   const rows = []
   const ts = status && status.tailscale
-  if (ts && ts.running && ts.dnsName) rows.push({ label: 'Tailscale', url: 'https://' + ts.dnsName, tone: 'chip-ok' })
-  if (tunnel && tunnel.running && tunnel.url) rows.push({ label: 'Cloudflare Tunnel', url: tunnel.url, tone: 'chip-ok' })
+  // The label names which door the URL belongs to, so it stays monochrome;
+  // health is shown by the state dot elsewhere on the page.
+  if (ts && ts.running && ts.dnsName) rows.push({ label: 'Tailscale', url: 'https://' + ts.dnsName, tone: 'chip-accent' })
+  if (tunnel && tunnel.running && tunnel.url) rows.push({ label: 'Cloudflare Tunnel', url: tunnel.url, tone: 'chip-accent' })
   const lanUrls = (lan && lan.urls) || (status && status.device && status.device.lanUrls) || []
   for (const u of lanUrls) {
     if (u && !rows.some((r) => r.url === u)) rows.push({ label: 'Same Wi-Fi', url: u, tone: 'chip-info' })

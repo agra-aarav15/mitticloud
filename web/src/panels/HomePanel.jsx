@@ -129,10 +129,10 @@ export default function HomePanel({ onGoTo }) {
               </span>
               <span className="hm-eyebrow-note muted">Zero subscriptions · Your hardware</span>
             </div>
-            <h1 className="hm-title">Your device is your private cloud.</h1>
+            <h1 className="hm-title">Your phone is the laptop. Your phone is the server.</h1>
             <p className="hm-lede">
-              Back up photos, manage files, host websites or Node apps, and connect over SSH —
-              everything stays on this device and opens from any browser on your network.
+              No laptop, no rented server, no monthly bill. Write code, host a site or a Node
+              app, back up your photos, and share a live link — all from this device.
             </p>
           </div>
 
@@ -184,7 +184,7 @@ export default function HomePanel({ onGoTo }) {
         {reach && (
           <div className="hm-reach">
             <div className="hm-reach-left">
-              <span className="chip chip-ok">{reach.label}</span>
+              <span className="chip chip-accent">{reach.label}</span>
               <span className="hm-reach-hint muted">Open this cloud on another device:</span>
               <code className="hm-reach-url">{reach.url}</code>
             </div>
@@ -210,7 +210,7 @@ export default function HomePanel({ onGoTo }) {
         <div className="hm-tiles">
           <button className="hm-tile card" onClick={() => onGoTo('photos')}>
             <div className="hm-tile-top">
-              <span className="hm-tile-icon is-clay">
+              <span className="hm-tile-icon">
                 <Icon name="image" size={20} />
               </span>
               <span className="chip">{photoN} {photoCount === 1 ? 'photo' : 'photos'}</span>
@@ -228,7 +228,7 @@ export default function HomePanel({ onGoTo }) {
 
           <button className="hm-tile card" onClick={() => onGoTo('files')}>
             <div className="hm-tile-top">
-              <span className="hm-tile-icon is-blue">
+              <span className="hm-tile-icon">
                 <Icon name="folder" size={20} />
               </span>
               <span className="chip">{fileCount} {fileCount === 1 ? 'item' : 'items'} at root</span>
@@ -246,12 +246,10 @@ export default function HomePanel({ onGoTo }) {
 
           <button className="hm-tile card" onClick={() => onGoTo('host')}>
             <div className="hm-tile-top">
-              <span className="hm-tile-icon is-green">
+              <span className="hm-tile-icon">
                 <Icon name="globe" size={20} />
               </span>
-              <span className={'chip ' + (hostedN > 0 ? 'chip-ok' : '')}>
-                {hostedN > 0 ? hostedN + ' hosted' : 'Ready'}
-              </span>
+              <span className="chip">{hostedN > 0 ? hostedN + ' hosted' : 'Ready'}</span>
             </div>
             <div className="hm-tile-body">
               <span className="hm-tile-name">Sites &amp; App Host</span>
@@ -266,7 +264,7 @@ export default function HomePanel({ onGoTo }) {
 
           <button className="hm-tile card" onClick={() => onGoTo('remote')}>
             <div className="hm-tile-top">
-              <span className="hm-tile-icon is-amber">
+              <span className="hm-tile-icon">
                 <Icon name="terminal" size={20} />
               </span>
               <span className="chip">Wi-Fi · SSH</span>

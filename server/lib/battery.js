@@ -11,6 +11,14 @@ import { DATA_DIR } from './paths.js';
 // The Android app writes the phone's real battery here every 30 seconds.
 const APP_BATTERY_FILE = path.join(DATA_DIR, 'battery.json');
 
+// The Windows WMI probe is a PowerShell cold start (~2-3s), and /api/status is
+// polled by the header, Home and Status at once. Share one reading for a short
+// window so a page load spawns one PowerShell, not four.
+const PLATFORM_BATTERY_TTL_MS = 15000;
+let platformBatteryCache = null;
+let platformBatteryAt = 0;
+let platformBatteryInFlight = null;
+
 // Exported for the unit test; the app writes this file every 30 seconds.
 export function readAppBattery() {
   try {
@@ -39,10 +47,48 @@ export async function readBattery() {
   const fromApp = readAppBattery();
   if (fromApp) return fromApp;
   try {
-    return await getBattery();
+    return await getPlatformBattery();
   } catch {
     return null;
   }
+}
+
+/**
+ * getBattery() memoised for PLATFORM_BATTERY_TTL_MS, with concurrent callers
+ * joining the one in-flight probe. A real file from the Android app bypasses
+ * this entirely (readBattery returns before reaching it).
+ */
+async function getPlatformBattery() {
+  const now = Date.now();
+  if (platformBatteryCache) {
+    // Stale-while-revalidate: an old reading is served at once and refreshed
+    // behind the request, so no page ever waits on PowerShell twice.
+    if (now - platformBatteryAt >= PLATFORM_BATTERY_TTL_MS) refreshPlatformBattery();
+    return platformBatteryCache;
+  }
+  return refreshPlatformBattery();
+}
+
+function refreshPlatformBattery() {
+  if (platformBatteryInFlight) return platformBatteryInFlight;
+  platformBatteryInFlight = getBattery()
+    .then((b) => {
+      platformBatteryCache = b;
+      platformBatteryAt = Date.now();
+      return b;
+    })
+    .finally(() => {
+      platformBatteryInFlight = null;
+    });
+  return platformBatteryInFlight;
+}
+
+/**
+ * Kick off a read so the first page load finds a warm cache. Called once by
+ * the server after it starts listening; tests never call it.
+ */
+export function warmBattery() {
+  refreshPlatformBattery().catch(() => {});
 }
 
 /**
