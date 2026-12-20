@@ -178,7 +178,7 @@ test('buildEnv: parent secrets scrubbed, PORT always set, app env added, junk ke
     assert.equal(env.PORT, '7421', 'PORT is always the chosen port');
     assert.equal(env.MY_MSG, 'hi', 'owner-set app env is added deliberately');
     assert.equal('bad-key' in env, false, 'invalid app env key names are ignored');
-    assert.ok(env.PATH, 'ordinary parent env still passes through');
+    assert.ok(env.PATH ?? env.Path, 'ordinary parent env still passes through');
   } finally {
     delete process.env.SOME_TEST_KEY;
     delete process.env.MITTI_FAKE_PROBE;

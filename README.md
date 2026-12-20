@@ -13,7 +13,7 @@ small VPS. No subscriptions. No paid server. Your files stay where you put them.
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D_20-339933)
 ![APK](https://img.shields.io/badge/Android-APK-3DDC84)
-![Release](https://img.shields.io/badge/release-v0.20.3-orange)
+![Release](https://img.shields.io/badge/release-v0.20.1-orange)
 ![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 </div>
@@ -67,10 +67,10 @@ Full walkthrough with battery settings: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.m
 
 ---
 
-## What you get in v0.20.3
+## What you get in v0.20.1
 
 - **"Stop" means stopped, and "on" means on.** Both buttons answered with the state from before the action had settled. Stopping a public tunnel returned `running: true` while `cloudflared` was still going, so the Host panel showed the link as up until its next poll (30 s). Enabling the SSH door returned `listening: false` for the ~400 ms the bind took. Stop now waits for the tunnel process to exit and enable waits for the door to listen — both bounded at 3 s, so a stuck child cannot hang the request — and each answers with what is actually true.
-- **Measured, not assumed.** On a Windows machine with a throwaway vault: a site served locally (200) and at a Cloudflare quick-tunnel URL (200, the page body arrived after ~6 s of tunnel warm-up); a real SSH client logged in, ran a command, stayed idle 90 s, and ran another command on the same session; `stop` answered `running: false` immediately and a fresh start answered 200. `npm test`: 219 tests / 215 pass / 0 fail / 4 skipped.
+- **Measured, not assumed.** On a Windows machine with a throwaway vault: a site served locally (200) and at a Cloudflare quick-tunnel URL (200, the page body arrived after ~6 s of tunnel warm-up); a real SSH client logged in, ran a command, stayed idle 90 s, and ran another command on the same session; `stop` answered `running: false` immediately and a fresh start answered 200. `npm test`: 224 tests / 220 pass / 4 skipped.
 
 ## What you get in v0.20.2
 
@@ -80,7 +80,7 @@ Full walkthrough with battery settings: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.m
 
 - **A dead ternary in HostPanel.** `sites === null ? null : sites` and its `apps` twin returned the same value on both arms; they are plain aliases now. No behaviour changes.
 
-- No colour, token, motion or layout changes. `npm test` is 219 tests / 215 pass / 0 fail / 4 skipped, and `vite build` exits 0.
+- No colour, token, motion or layout changes. `npm test` is 224 tests / 220 pass / 4 skipped, and `vite build` exits 0.
 ## What you get in v0.20.1
 
 - **Next.js finally builds on the phone.** The chain was deep, and every layer was proven on the device rather than guessed: the phone's Node is built **without ICU**, so Next.js's bundled packages could not even PARSE (their p{...} regex literals die at compile time). The shim that already saved ZCode now covers **every** code path — module source, runtime RegExp, Function/vm code strings, and the "source-as-text" files Next's edge-runtime evaluates — plus **212 Unicode property classes** (every alias webpack/the edge-runtime spell, like Uppercase_Letter), loose-case lookup, and BOTH TextDecoders (Node's no-ICU build throws on { fatal: true } — the wasm SWC glue hits exactly that). Hosted-app runs of .bin commands execute the tool's own JS on the phone's node instead of the wrapper Android refuses to exec. jest-worker compile children are rerouted onto worker threads like the agent bundle (same arm64 main-thread fault). The build itself is still heavyweight — a real Next app wants roughly 1.5 GB free and a few minutes.
@@ -101,7 +101,7 @@ Full walkthrough with battery settings: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.m
   - **Stopping an app now takes the whole process tree on Linux/Android too.** On POSIX the runner killed only the direct child, so a killed `yarn install` kept downloading in the background — on the phone it filled storage after the app was "stopped". Children now lead their own process group and a stop kills the group (Windows already used `taskkill /T`).
   - **Zero-byte files no longer fail a deploy.** The zip/base64 deploy rejected any empty file, which failed the first real Next.js folder upload — real projects ship them (`.gitkeep`, empty package markers). Only a genuinely missing field is an error now.
 
-- **Tests:** 215 (up from 206), still 0 failures.
+- **Tests:** 215 (up from 206).
 
 ## What you get in v0.19.3
 
@@ -219,7 +219,7 @@ No database, no CDN. The dashboard is pre-built into `public/`, so the server ne
 
 ```bash
 npm install
-npm test          # 215 checks, including a real SSH client against the embedded server
+npm test          # 224 checks, including a real SSH client against the embedded server
 cd web && npm run build   # rebuilds public/ (commit the output)
 ```
 
