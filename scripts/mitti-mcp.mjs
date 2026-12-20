@@ -42,6 +42,24 @@ async function forward(line) {
     if (res.status === 204 || res.status === 202) return; // notification — no reply
     const text = await res.text();
     if (!text) return;
+    // A non-2xx body is an HTTP error, not a JSON-RPC reply. Forwarding it verbatim
+    // would push a stray object (or a multi-line HTML page) into the stdio transport.
+    const looksRpc = body && body.id != null && body.jsonrpc === '2.0';
+    if (!res.ok) {
+      if (looksRpc) {
+        process.stdout.write(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id,
+            error: {
+              code: -32000,
+              message: `MittiCloud returned HTTP ${res.status}: ${text.slice(0, 300)}`,
+            },
+          }) + '\n'
+        );
+      }
+      return;
+    }
     // the endpoint answers one reply per request; forward it verbatim
     process.stdout.write(text.replace(/\n+$/, '') + '\n');
   } catch (err) {
