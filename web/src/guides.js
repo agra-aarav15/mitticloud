@@ -61,11 +61,11 @@ export const GUIDE_STEPS = [
     title: 'First website hosted',
     passNote: 'A site is live from this cloud at /s/<name>.',
     pending: [
-      'MittiHost serves websites from this phone — free, no hosting bill.',
-      'Host tab: create a site, pick your HTML folder, upload.',
+      'MittiCloud serves websites and apps from this phone — free, no hosting bill.',
+      'Projects tab: add a folder, ZIP, or sample site.',
       'It is reachable on your LAN or Tailscale; pair a free Cloudflare Tunnel for a public URL.'
     ],
-    cta: { label: 'Open Host', tab: 'host' }
+    cta: { label: 'Open Projects', tab: 'host' }
   },
   {
     id: 'bridge',

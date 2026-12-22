@@ -730,7 +730,7 @@ export default function HostPanel() {
           </div>
           <div className="hs-live-actions">
             {live.url && (
-              <a className="btn btn-sm btn-primary" href={live.url} target="_blank" rel="noreferrer">
+              <a className="btn btn-sm" href={live.url} target="_blank" rel="noreferrer">
                 Open <Icon name="external" size={13} />
               </a>
             )}

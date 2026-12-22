@@ -1,16 +1,22 @@
-/* RemotePanel — access links, SSH door, and project memory. */
+/* RemotePanel — flat hairline sections for access links, SSH, and memory. */
 
 .rp-panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
 }
 
 .rp-step-block {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px;
+  gap: 16px;
+  padding: 26px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rp-step-block:first-of-type {
+  padding-top: 4px;
+  border-top: 0;
 }
 
 .rp-step-head {
@@ -22,29 +28,61 @@
 
 .rp-step-no {
   flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 800;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-2);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
   margin-top: 1px;
 }
 
 .rp-name {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 15px;
   letter-spacing: -0.015em;
+  color: var(--text);
 }
 .rp-note {
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
+  color: var(--text-3);
+}
+
+.rp-reach {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rp-list {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.rp-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 16px;
+  transition: background var(--t-fast) var(--ease);
+}
+
+.rp-list-row + .rp-list-row {
+  border-top: 1px solid var(--line);
+}
+
+.rp-list-row:hover {
+  background: var(--surface-2);
 }
 
 .rp-cards {
@@ -59,7 +97,15 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--surface-2);
+  background: var(--surface);
+  border-radius: var(--r-lg);
+}
+
+.rp-surface {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
 }
 
 .rp-card-head {
@@ -78,13 +124,6 @@
   font-size: 12px;
 }
 
-.rp-reach-row {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
 .rp-reach-meta {
   display: flex;
   flex-direction: column;
@@ -94,21 +133,21 @@
 }
 .rp-reach-url {
   color: var(--text);
-  font-family: var(--mono);
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
+  transition: color var(--t-fast) var(--ease);
 }
 .rp-reach-url:hover {
   color: var(--accent);
-  text-decoration: underline;
 }
 .rp-reach-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -118,17 +157,23 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding-top: 4px;
   font-size: 12.5px;
 }
 
-/* SSH Card */
+/* SSH surface */
 .rp-ssh-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.rp-ssh-note {
+  padding: 12px 16px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
 }
 .rp-ssh-status {
   display: flex;
@@ -139,17 +184,13 @@
 .rp-ssh-fields {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  overflow: hidden;
 }
 .rp-ssh-field {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
-  min-height: 44px;
+  padding: 10px 16px;
+  min-height: 46px;
 }
 .rp-ssh-field + .rp-ssh-field {
   border-top: 1px solid var(--line);
@@ -158,12 +199,12 @@
   width: 84px;
   flex: none;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .rp-ssh-val {
   flex: 1;
   min-width: 0;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 12.5px;
   color: var(--text);
   overflow: hidden;
@@ -175,21 +216,24 @@
 .rp-memory {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .rp-pair {
-  padding: 14px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  background: var(--surface-2);
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
 }
 .rp-pair-title {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 550;
+  color: var(--text);
 }
 .rp-pair p {
   margin: 0;
@@ -208,10 +252,10 @@
   white-space: nowrap;
   padding: 9px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-sm);
   background: var(--code-bg);
-  color: var(--text);
-  font-family: var(--mono);
+  color: var(--text-2);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -257,12 +301,16 @@
 
 @media (max-width: 640px) {
   .rp-step-block {
-    padding: 14px;
+    padding: 20px 0;
   }
   .rp-ssh-field {
     flex-wrap: wrap;
   }
   .rp-ssh-key {
     width: 100%;
+  }
+  .rp-actions .input {
+    flex: 1 1 100%;
+    min-width: 0;
   }
 }

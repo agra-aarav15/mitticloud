@@ -79,8 +79,8 @@ export function buildStarterSiteFiles(siteName) {
   <main class="card">
     <div class="badge"><span class="dot"></span> Live from MittiCloud</div>
     <h1>${safeTitle}</h1>
-    <p>This static website is served directly from your own device using MittiHost — no hosting fee, no external server.</p>
-    <p class="muted">Update it anytime from the Host tab by uploading your own folder or ZIP.</p>
+    <p>This static website is served directly from your own device using MittiCloud — no hosting fee, no external server.</p>
+    <p class="muted">Update it anytime from the Projects tab by uploading your own folder or ZIP.</p>
   </main>
 </body>
 </html>

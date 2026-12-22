@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
+import { PageHead } from '../ui.jsx'
 import { fetchPhotos, humanizeBytes, timeAgo, toast } from '../api.js'
 import { filterPhotos, stepLightboxIndex } from '../photoModel.js'
 import './PhotosPanel.css'
@@ -283,34 +284,36 @@ export default function PhotosPanel() {
         }
       }}
     >
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Photo Vault</h1>
-          <p className="page-sub">
-            Private photos stored only on this device — automatic duplicate skipping and ZIP export.
-          </p>
-        </div>
-        {photos && (
-          <div className="ph-seg" role="tablist" aria-label="Filter photos">
-            <button
-              role="tab"
-              aria-selected={filter === 'all'}
-              className={'ph-seg-btn' + (filter === 'all' ? ' is-on' : '')}
-              onClick={() => setFilter('all')}
-            >
-              All ({allCount})
-            </button>
-            <button
-              role="tab"
-              aria-selected={filter === 'favorites'}
-              className={'ph-seg-btn' + (filter === 'favorites' ? ' is-on' : '')}
-              onClick={() => setFilter('favorites')}
-            >
-              Favorites ({favCount})
-            </button>
-          </div>
-        )}
-      </div>
+      <PageHead
+        index="02"
+        eyebrow="Photos"
+        title="Photo Vault"
+        sub="Private photos stored only on this device. Duplicates are skipped automatically and you can export as a ZIP."
+        actions={
+          photos && (
+            <div className="segmented" role="tablist" aria-label="Filter photos">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === 'all'}
+                className={filter === 'all' ? 'on' : ''}
+                onClick={() => setFilter('all')}
+              >
+                All ({allCount})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === 'favorites'}
+                className={filter === 'favorites' ? 'on' : ''}
+                onClick={() => setFilter('favorites')}
+              >
+                Favorites ({favCount})
+              </button>
+            </div>
+          )
+        }
+      />
 
       <div className="ph-toolbar card">
         <div className="ph-actions">
@@ -395,7 +398,7 @@ export default function PhotosPanel() {
             Upload photos from your phone or laptop. Duplicates are skipped automatically and files
             stay privately on this device.
           </div>
-          <button className="btn btn-primary" onClick={startPick} disabled={uploading}>
+          <button className="btn" onClick={startPick} disabled={uploading}>
             <Icon name="upload" size={15} /> Upload your first photos
           </button>
         </div>

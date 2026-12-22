@@ -8,30 +8,6 @@
   transition: background var(--t-fast);
 }
 
-.ph-seg {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-.ph-seg-btn {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast);
-}
-.ph-seg-btn.is-on {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
 .ph-toolbar {
   display: flex;
   align-items: center;
@@ -39,6 +15,7 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 12px 14px;
+  border-radius: var(--r-lg);
 }
 .ph-actions {
   display: flex;
@@ -48,11 +25,12 @@
 }
 .ph-drop-hint {
   font-size: 12px;
+  color: var(--text-3);
 }
 .ph-progress {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -67,13 +45,13 @@
   padding: 0;
   overflow: hidden;
   min-width: 0;
+  border-radius: var(--r-md);
   cursor: pointer;
-  transition: transform var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
+  transition: transform var(--t-press) var(--ease), border-color var(--t-fast) var(--ease);
 }
 .ph-tile:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   border-color: var(--line-strong);
-  box-shadow: var(--shadow-md);
 }
 
 .ph-media {
@@ -87,10 +65,10 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.28s var(--ease);
+  transition: transform var(--t-slow) var(--ease);
 }
 .ph-tile:hover .ph-media img {
-  transform: scale(1.03);
+  transform: scale(1.025);
 }
 
 .ph-del,
@@ -162,7 +140,7 @@
 }
 .ph-name {
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 550;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -179,15 +157,16 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 10px 14px;
+  border-radius: var(--r-md);
 }
 .ph-sel-count {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .ph-tile.is-sel {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px var(--accent-border);
 }
 .ph-sel {
   position: absolute;
@@ -222,11 +201,11 @@
   inset: 0;
   z-index: 80;
   background: var(--modal-backdrop);
-  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  animation: fadeIn var(--t-med) var(--ease) both;
 }
 .ph-lb-card {
   width: min(920px, 100%);
@@ -234,7 +213,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
+  animation: pageIn var(--t-med) var(--ease) both;
 }
 .ph-lb-head {
   display: flex;
@@ -249,8 +230,8 @@
   min-width: 0;
 }
 .ph-lb-title {
-  font-size: 14.5px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

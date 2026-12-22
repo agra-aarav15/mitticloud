@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
+import { PageHead } from '../ui.jsx'
 import { fetchStatus, humanizeBytes, humanizeUptime, toast, fetchDeepHealth, runBackupNow, copyText } from '../api.js'
 import AutomationsCard from './AutomationsCard.jsx'
 import './StatusPanel.css'
@@ -222,13 +223,13 @@ export default function StatusPanel() {
     // never look like an empty app.
     return (
       <div className="st-panel">
-        <div className="page-head">
-          <div>
-            <h1 className="page-title">System Overview</h1>
-            <p className="page-sub">Live hardware health, SSH security, backups, and automations.</p>
-          </div>
-          <div className="skeleton st-sk-btn" aria-hidden="true" />
-        </div>
+        <PageHead
+          index="05"
+          eyebrow="Status"
+          title="System Overview"
+          sub="Live hardware health, SSH security, backups, and scheduled automations."
+          actions={<div className="skeleton st-sk-btn" aria-hidden="true" />}
+        />
         <div className="st-grid" aria-busy="true" aria-label="Loading system readings">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="st-card card" aria-hidden="true">
@@ -245,15 +246,17 @@ export default function StatusPanel() {
   if (!status) {
     return (
       <div className="st-panel">
-        <div className="page-head">
-          <div>
-            <h1 className="page-title">System Overview</h1>
-            <p className="page-sub">Live hardware health, SSH security, backups, and automations.</p>
-          </div>
-          <button className="btn iconbtn" onClick={refresh} aria-label="Refresh status" title="Refresh">
-            <Icon name="refresh" size={16} />
-          </button>
-        </div>
+        <PageHead
+          index="05"
+          eyebrow="Status"
+          title="System Overview"
+          sub="Live hardware health, SSH security, backups, and scheduled automations."
+          actions={
+            <button className="btn iconbtn" onClick={refresh} aria-label="Refresh status" title="Refresh">
+              <Icon name="refresh" size={16} />
+            </button>
+          }
+        />
         <div className="empty">
           <div className="empty-icon" aria-hidden="true">
             <Icon name="wifi" size={22} />
@@ -333,15 +336,17 @@ export default function StatusPanel() {
 
   return (
     <div className="st-panel">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">System Overview</h1>
-          <p className="page-sub">Live hardware health, SSH security, backups, and scheduled automations.</p>
-        </div>
-        <button className="btn btn-sm" onClick={refresh} aria-label="Refresh status" title="Refresh">
-          <Icon name="refresh" size={15} /> Refresh
-        </button>
-      </div>
+      <PageHead
+        index="05"
+        eyebrow="Status"
+        title="System Overview"
+        sub="Live hardware health, SSH security, backups, and scheduled automations."
+        actions={
+          <button className="btn btn-sm" onClick={refresh} aria-label="Refresh status" title="Refresh">
+            <Icon name="refresh" size={15} /> Refresh
+          </button>
+        }
+      />
 
       {anyMocked && !dismissed && (
         <div className="banner" role="status">
@@ -530,7 +535,7 @@ export default function StatusPanel() {
               {lock.locked && lock.source && <span className="chip">via {lock.source}</span>}
               {lockMode === null && (
                 <button
-                  className={'btn btn-sm ' + (lock.locked ? '' : 'btn-primary')}
+                  className="btn btn-sm"
                   onClick={() => {
                     setLockMode(lock.locked ? 'clear' : 'set')
                     setLockTok('')

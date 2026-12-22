@@ -25,18 +25,19 @@
 }
 
 .st-card {
-  padding: 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  border-radius: var(--r-lg);
 }
 .st-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 24px;
+  min-height: 22px;
 }
 .st-head-chips {
   display: flex;
@@ -47,18 +48,19 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .st-big {
-  font-size: 21px;
-  font-weight: 750;
+  font-size: 18px;
+  font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 /* Battery ring gauge */
@@ -68,21 +70,21 @@
   gap: 18px;
 }
 .st-ring {
-  width: 110px;
-  height: 110px;
+  width: 100px;
+  height: 100px;
   flex: none;
 }
 .st-ring-track {
   fill: none;
   stroke: var(--ring-track);
-  stroke-width: 9;
+  stroke-width: 7;
 }
 .st-ring-fill {
   fill: none;
-  stroke-width: 9;
+  stroke-width: 7;
   stroke-linecap: round;
   stroke: var(--accent);
-  transition: stroke-dashoffset 0.8s var(--ease);
+  transition: stroke-dashoffset var(--t-slow) var(--ease);
 }
 .st-ring-fill.is-ok {
   stroke: var(--ok);
@@ -92,20 +94,20 @@
 }
 .st-ring-num {
   fill: var(--text);
-  font-family: var(--font);
-  font-size: 26px;
-  font-weight: 750;
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 .st-ring-pct {
-  fill: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+  fill: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
 }
 .st-batt-meta {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 .st-batt-state {
@@ -113,7 +115,7 @@
   align-items: center;
   gap: 6px;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 550;
 }
 .st-batt-state.is-charging {
   color: var(--ok-text);
@@ -128,28 +130,28 @@
 /* Storage bar */
 .st-storage-num {
   font-size: 22px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 .st-storage-cap {
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--muted);
+  font-weight: 450;
+  color: var(--text-3);
   letter-spacing: 0;
   margin-left: 5px;
 }
 .st-bar {
-  height: 8px;
-  border-radius: var(--radius-sm);
+  height: 4px;
+  border-radius: var(--r-pill);
   background: var(--track);
   overflow: hidden;
 }
 .st-bar-fill {
   height: 100%;
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-pill);
   background: var(--accent);
-  transition: width 0.8s var(--ease);
+  transition: width var(--t-slow) var(--ease);
 }
 .st-bar-fill.is-warn {
   background: var(--warn);
@@ -200,14 +202,18 @@
 .st-checks {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border-top: 1px solid var(--line);
 }
 .st-check {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 10px;
   font-size: 13.5px;
   line-height: 1.5;
+  padding: 10px 0;
+}
+.st-check + .st-check {
+  border-top: 1px solid var(--line);
 }
 .st-check .chip {
   flex: none;

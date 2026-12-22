@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
+import { PageHead } from '../ui.jsx'
 import {
   toast,
   timeAgo,
@@ -87,9 +88,9 @@ function PairLaptop() {
   }, [])
   if (!pair) return null
   return (
-    <div className="rp-pair card">
+    <div className="rp-pair">
       <div className="rp-pair-title">
-        <Icon name="terminal" size={15} /> Laptop CLI pairing command
+        <Icon name="terminal" size={14} /> Laptop CLI pairing command
       </div>
       <p className="muted">
         Run this on any laptop with Node.js to push a project folder and coding-agent context into
@@ -277,7 +278,7 @@ function ProjectMemory() {
             if (e.key === 'Enter') create()
           }}
         />
-        <button className="btn btn-primary" disabled={busy} onClick={create}>
+        <button className="btn" disabled={busy} onClick={create}>
           <Icon name="plus" size={15} /> New memory
         </button>
       </div>
@@ -393,13 +394,12 @@ function Reach({ onGoTo }) {
 
   const rows = []
   const ts = status && status.tailscale
-  // The label names which door the URL belongs to, so it stays monochrome;
-  // health is shown by the state dot elsewhere on the page.
-  if (ts && ts.running && ts.dnsName) rows.push({ label: 'Tailscale', url: 'https://' + ts.dnsName, tone: 'chip-accent' })
-  if (tunnel && tunnel.running && tunnel.url) rows.push({ label: 'Cloudflare Tunnel', url: tunnel.url, tone: 'chip-accent' })
+  // Labels name which door the URL belongs to, so they stay calm monochrome.
+  if (ts && ts.running && ts.dnsName) rows.push({ label: 'Tailscale', url: 'https://' + ts.dnsName, tone: '' })
+  if (tunnel && tunnel.running && tunnel.url) rows.push({ label: 'Cloudflare Tunnel', url: tunnel.url, tone: '' })
   const lanUrls = (lan && lan.urls) || (status && status.device && status.device.lanUrls) || []
   for (const u of lanUrls) {
-    if (u && !rows.some((r) => r.url === u)) rows.push({ label: 'Same Wi-Fi', url: u, tone: 'chip-info' })
+    if (u && !rows.some((r) => r.url === u)) rows.push({ label: 'Same Wi-Fi', url: u, tone: '' })
   }
 
   const copy = async (url) => {
@@ -413,37 +413,41 @@ function Reach({ onGoTo }) {
   }
 
   return (
-    <div className="rp-cards stag">
-      {rows.map((r) => (
-        <div key={r.url} className="rp-card card rp-reach-row">
-          <div className="rp-reach-meta">
-            <span className={'chip ' + r.tone} style={{ alignSelf: 'flex-start' }}>
-              {r.label}
-            </span>
-            <a className="rp-reach-url" href={r.url} target="_blank" rel="noreferrer">
-              {r.url}
-            </a>
-          </div>
-          <div className="rp-reach-actions">
-            <button
-              className="btn iconbtn"
-              aria-label={'Copy the ' + r.label + ' address'}
-              title="Copy"
-              onClick={() => copy(r.url)}
-            >
-              <Icon name="copy" size={15} />
-            </button>
-            <button
-              className="btn iconbtn"
-              aria-label={'Share the ' + r.label + ' address'}
-              title="Share"
-              onClick={() => share(r.url)}
-            >
-              <Icon name="share" size={15} />
-            </button>
-          </div>
+    <div className="rp-reach">
+      {rows.length > 0 && (
+        <div className="rp-list">
+          {rows.map((r) => (
+            <div key={r.url} className="rp-list-row">
+              <div className="rp-reach-meta">
+                <span className="chip" style={{ alignSelf: 'flex-start' }}>
+                  {r.label}
+                </span>
+                <a className="rp-reach-url" href={r.url} target="_blank" rel="noreferrer">
+                  {r.url}
+                </a>
+              </div>
+              <div className="rp-reach-actions">
+                <button
+                  className="btn iconbtn"
+                  aria-label={'Copy the ' + r.label + ' address'}
+                  title="Copy"
+                  onClick={() => copy(r.url)}
+                >
+                  <Icon name="copy" size={14} />
+                </button>
+                <button
+                  className="btn iconbtn"
+                  aria-label={'Share the ' + r.label + ' address'}
+                  title="Share"
+                  onClick={() => share(r.url)}
+                >
+                  <Icon name="share" size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
 
       {!settled && rows.length === 0 && (
         <div className="rp-card card" aria-hidden="true">
@@ -468,7 +472,7 @@ function Reach({ onGoTo }) {
         <div className="rp-tunnel-hint">
           <span className="muted">Need access outside your Wi-Fi?</span>
           <button className="btn btn-sm" onClick={() => onGoTo && onGoTo('host')}>
-            <Icon name="cloud" size={14} /> Open Tunnel in Host
+            <Icon name="cloud" size={14} /> Open Tunnel in Projects
           </button>
         </div>
       )}
@@ -536,7 +540,7 @@ function SshCard({ onGoTo }) {
   ]
 
   return (
-    <div className="rp-card card">
+    <div className="rp-surface">
       <div className="rp-ssh-head">
         <div className="rp-ssh-status">
           <span className={'chip ' + (ssh.enabled ? 'chip-ok' : '')}>
@@ -549,7 +553,7 @@ function SshCard({ onGoTo }) {
           )}
         </div>
         <div className="rp-reach-actions">
-          <button className="btn btn-sm btn-primary" onClick={toggle} disabled={busy}>
+          <button className={'btn btn-sm' + (ssh.enabled ? '' : ' btn-primary')} onClick={toggle} disabled={busy}>
             {busy ? <span className="spin" aria-hidden="true" /> : null}
             {ssh.enabled ? 'Turn SSH off' : 'Turn SSH on'}
           </button>
@@ -559,7 +563,7 @@ function SshCard({ onGoTo }) {
         </div>
       </div>
 
-      <p className="muted rp-note">
+      <p className="muted rp-note rp-ssh-note">
         Interactive SSH shell works for plain clients and ZCode/Cursor (runs with this device&apos;s
         Node). SFTP mounts the vault read-only so remote clients cannot overwrite local data.
       </p>
@@ -593,16 +597,14 @@ function SshCard({ onGoTo }) {
 export default function RemotePanel({ onGoTo }) {
   return (
     <div className="rp-panel">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Remote &amp; SSH</h1>
-          <p className="page-sub">
-            Reach this cloud from other devices, open an SSH door, or sync coding-agent memories.
-          </p>
-        </div>
-      </div>
+      <PageHead
+        index="04"
+        eyebrow="Remote"
+        title="Remote & SSH"
+        sub="Reach this cloud from other devices, open an SSH door, or sync coding-agent memories."
+      />
 
-      <section className="rp-step-block card">
+      <section className="rp-step-block">
         <div className="rp-step-head">
           <span className="rp-step-no">1</span>
           <div>
@@ -613,7 +615,7 @@ export default function RemotePanel({ onGoTo }) {
         <Reach onGoTo={onGoTo} />
       </section>
 
-      <section className="rp-step-block card">
+      <section className="rp-step-block">
         <div className="rp-step-head">
           <span className="rp-step-no">2</span>
           <div>
@@ -623,13 +625,13 @@ export default function RemotePanel({ onGoTo }) {
         </div>
         <SshCard onGoTo={onGoTo} />
         <div>
-          <button className="btn btn-sm" onClick={() => onGoTo && onGoTo('guides')}>
+          <button className="btn btn-sm btn-ghost" onClick={() => onGoTo && onGoTo('guides')}>
             <Icon name="shield" size={14} /> Read SSH &amp; ZCode guide
           </button>
         </div>
       </section>
 
-      <section className="rp-step-block card">
+      <section className="rp-step-block">
         <div className="rp-step-head">
           <span className="rp-step-no">3</span>
           <div>

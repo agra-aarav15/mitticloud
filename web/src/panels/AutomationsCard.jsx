@@ -145,7 +145,7 @@ export default function AutomationsCard() {
   const onCount = tasks ? tasks.filter((t) => t.name.startsWith('[auto]')).length : 0
 
   return (
-    <section className="st-card glass st-wide" aria-label="Automations">
+    <section className="st-card card st-wide" aria-label="Automations">
       <div className="st-head">
         <span className="st-overline">
           <Icon name="bolt" size={13} />
@@ -183,21 +183,21 @@ export default function AutomationsCard() {
                   {t && (
                     <div className="ac-actions">
                       <button
-                        className="ac-mini"
+                        className="btn btn-sm"
                         disabled={busyId === t.id}
                         onClick={() => runNow(t)}
                       >
                         {busyId === t.id ? <span className="spin" aria-hidden="true" /> : <Icon name="bolt" size={12} />}
                         Run now
                       </button>
-                      <button className="ac-mini" onClick={() => open(t)}>
+                      <button className="btn btn-sm" onClick={() => open(t)}>
                         <Icon name="file" size={12} />
                         {openId === t.id ? 'Hide output' : 'Last output'}
                       </button>
                       <details className="ac-advanced">
                         <summary>Advanced</summary>
                         <button
-                          className="ac-mini"
+                          className="btn btn-sm"
                           onClick={async () => {
                             const ok = await copyText(webhookUrl(t.webhookId))
                             toast(ok ? 'Secret webhook link copied' : "Couldn't copy — the link is " + webhookUrl(t.webhookId), ok ? 'ok' : 'info')
@@ -241,10 +241,10 @@ export default function AutomationsCard() {
                     <div className="ac-gate">
                       <Icon name="alert" size={13} />
                       <span>{gate.out.error || 'Phone is on battery — this could heat it.'}</span>
-                      <button className="ac-mini" onClick={() => runNow(gate.task, true)}>
+                      <button className="btn btn-sm" onClick={() => runNow(gate.task, true)}>
                         Run anyway
                       </button>
-                      <button className="ac-mini" onClick={() => setGate(null)}>
+                      <button className="btn btn-sm" onClick={() => setGate(null)}>
                         Not now
                       </button>
                     </div>

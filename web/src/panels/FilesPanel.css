@@ -19,6 +19,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
+  border-radius: var(--r-lg);
 }
 
 .fl-toolbar-top {
@@ -70,7 +71,7 @@
 }
 .fl-bulk-count {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   margin-right: 4px;
 }
 
@@ -104,15 +105,15 @@
   gap: 6px;
   background: none;
   border: 0;
-  color: var(--muted);
+  color: var(--text-3);
   font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   padding: 5px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-sm);
   cursor: pointer;
   white-space: nowrap;
-  transition: color var(--t-fast), background var(--t-fast);
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 .fl-crumb:hover {
   color: var(--text);
@@ -130,24 +131,24 @@
 
 .fl-card {
   overflow: hidden;
+  border-radius: var(--r-lg);
 }
 .fl-list {
   display: flex;
   flex-direction: column;
   list-style: none;
   margin: 0;
-  padding: 6px;
+  padding: 0;
 }
 
 .fl-row {
   display: grid;
   grid-template-columns: auto minmax(150px, 1fr) auto auto auto;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  transition: background var(--t-fast);
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 16px;
+  transition: background var(--t-fast) var(--ease);
 }
 .fl-row:hover {
   background: var(--surface-2);
@@ -188,7 +189,7 @@
   color: var(--text);
   font-family: inherit;
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 550;
   padding: 6px 0;
   text-align: left;
   cursor: pointer;
@@ -203,7 +204,7 @@
   word-break: break-word;
 }
 .fl-ic-dir {
-  color: var(--accent);
+  color: var(--text-2);
   flex: none;
 }
 .fl-ic-file {

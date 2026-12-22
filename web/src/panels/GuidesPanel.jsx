@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
+import { PageHead } from '../ui.jsx'
 import { GUIDE_STEPS } from '../guides.js'
 import { GUIDE_ARTICLES } from '../guideArticles.js'
 import { fetchStatus, fetchTasks, toast, copyText as copyTextShared } from '../api.js'
@@ -107,7 +108,7 @@ export default function GuidesPanel({ onGoTo }) {
       </ul>
       {s.cta && (
         <div>
-          <button className="btn btn-sm btn-primary" onClick={() => onGoTo && onGoTo(s.cta.tab)}>
+          <button className="btn btn-sm" onClick={() => onGoTo && onGoTo(s.cta.tab)}>
             <Icon name="bolt" size={14} />
             {s.cta.label}
           </button>
@@ -118,17 +119,17 @@ export default function GuidesPanel({ onGoTo }) {
 
   return (
     <div className="gd-panel">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Setup Checklist &amp; Guides</h1>
-          <p className="page-sub">
-            Reads real system state — shows what is active and step-by-step guides for advanced features.
-          </p>
-        </div>
-        <button className="btn btn-sm" onClick={load} aria-label="Refresh checklist" title="Refresh">
-          <Icon name="refresh" size={15} /> Refresh
-        </button>
-      </div>
+      <PageHead
+        index="06"
+        eyebrow="Guides"
+        title="Setup Checklist & Guides"
+        sub="Reads real system state — shows what is active and step-by-step guides for advanced features."
+        actions={
+          <button className="btn btn-sm" onClick={load} aria-label="Refresh checklist" title="Refresh">
+            <Icon name="refresh" size={15} /> Refresh
+          </button>
+        }
+      />
 
       <section className="gd-progress card" aria-label="Checklist progress">
         <div className="gd-progress-row">
@@ -138,7 +139,7 @@ export default function GuidesPanel({ onGoTo }) {
           {readyCount === GUIDE_STEPS.length ? (
             <span className="chip chip-ok">All set</span>
           ) : (
-            <span className="chip chip-accent">{pct}%</span>
+            <span className="chip">{pct}%</span>
           )}
         </div>
         <div
@@ -153,7 +154,7 @@ export default function GuidesPanel({ onGoTo }) {
       </section>
 
       {!status && (
-        <section className="gd-step card" aria-hidden="true">
+        <section className="gd-list card" aria-hidden="true">
           <div className="gd-head">
             <div className="skeleton gd-sk-dot" />
             <div className="skeleton gd-sk-line" style={{ width: 180 }} />
@@ -161,123 +162,128 @@ export default function GuidesPanel({ onGoTo }) {
         </section>
       )}
 
-      {status &&
-        GUIDE_STEPS.map((s) => {
-          const isPass = Boolean(pass[s.id])
-          const isOpen = open.has(s.id)
-          return (
-            <section key={s.id} className={'gd-step card' + (isPass ? ' is-pass' : '')}>
-              <div
-                className={'gd-head' + (isPass ? '' : ' is-clickable')}
-                onClick={isPass ? undefined : () => toggleOpen(s.id)}
-                role={isPass ? undefined : 'button'}
-                tabIndex={isPass ? undefined : 0}
-                aria-expanded={isPass ? undefined : isOpen}
-                onKeyDown={
-                  isPass
-                    ? undefined
-                    : (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          toggleOpen(s.id)
+      {status && (
+        <div className="gd-list card">
+          {GUIDE_STEPS.map((s) => {
+            const isPass = Boolean(pass[s.id])
+            const isOpen = open.has(s.id)
+            return (
+              <section key={s.id} className={'gd-step' + (isPass ? ' is-pass' : '')}>
+                <div
+                  className={'gd-head' + (isPass ? '' : ' is-clickable')}
+                  onClick={isPass ? undefined : () => toggleOpen(s.id)}
+                  role={isPass ? undefined : 'button'}
+                  tabIndex={isPass ? undefined : 0}
+                  aria-expanded={isPass ? undefined : isOpen}
+                  onKeyDown={
+                    isPass
+                      ? undefined
+                      : (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            toggleOpen(s.id)
+                          }
                         }
-                      }
-                }
-              >
-                <span className={'gd-dot' + (isPass ? ' is-pass' : '')} aria-hidden="true" />
-                <span className="gd-name">{s.title}</span>
-                {s.id === 'termux' && !isPass && <span className="chip chip-warn">Desktop mode</span>}
-                <span className={'chip ' + (isPass ? 'chip-ok' : '')}>
-                  {isPass ? 'Ready' : 'Pending'}
-                </span>
-                {!isPass && (
-                  <Icon
-                    name="chevronUp"
-                    size={15}
-                    className={'gd-chevron' + (isOpen ? '' : ' is-flip')}
-                  />
-                )}
-              </div>
-
-              {isPass && s.passNote && <div className="gd-passnote muted">{s.passNote}</div>}
-
-              {s.id === 'lan' && (
-                <div className="gd-urls">
-                  {lanUrls.length === 0 && (
-                    <div className="gd-url muted">{tunnel.hint || 'Open http://localhost:7333 on the phone.'}</div>
+                  }
+                >
+                  <span className={'gd-dot' + (isPass ? ' is-pass' : '')} aria-hidden="true" />
+                  <span className="gd-name">{s.title}</span>
+                  {s.id === 'termux' && !isPass && <span className="chip chip-warn">Desktop mode</span>}
+                  <span className={'chip ' + (isPass ? 'chip-ok' : '')}>
+                    {isPass ? 'Ready' : 'Pending'}
+                  </span>
+                  {!isPass && (
+                    <Icon
+                      name="chevronUp"
+                      size={15}
+                      className={'gd-chevron' + (isOpen ? '' : ' is-flip')}
+                    />
                   )}
-                  {lanUrls.map((u) => (
-                    <div key={u} className="gd-url">
-                      <button
-                        type="button"
-                        className="gd-url-text"
-                        onClick={() => copyText(u, 'URL copied')}
-                        title={'Copy ' + u}
-                      >
-                        {u}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn iconbtn gd-url-copy"
-                        onClick={() => copyText(u, 'URL copied')}
-                        aria-label={'Copy ' + u}
-                        title="Copy URL"
-                      >
-                        <Icon name="copy" size={14} />
-                      </button>
+                </div>
+
+                {isPass && s.passNote && <div className="gd-passnote muted">{s.passNote}</div>}
+
+                {s.id === 'lan' && (
+                  <div className="gd-urls">
+                    {lanUrls.length === 0 && (
+                      <div className="gd-url muted">{tunnel.hint || 'Open http://localhost:7333 on the phone.'}</div>
+                    )}
+                    {lanUrls.map((u) => (
+                      <div key={u} className="gd-url">
+                        <button
+                          type="button"
+                          className="gd-url-text"
+                          onClick={() => copyText(u, 'URL copied')}
+                          title={'Copy ' + u}
+                        >
+                          {u}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn iconbtn gd-url-copy"
+                          onClick={() => copyText(u, 'URL copied')}
+                          aria-label={'Copy ' + u}
+                          title="Copy URL"
+                        >
+                          <Icon name="copy" size={14} />
+                        </button>
+                      </div>
+                    ))}
+                    <div className="gd-url-hint muted">
+                      On the device itself: http://localhost:7333 · from any device on the same Wi-Fi: a URL above.
                     </div>
-                  ))}
-                  <div className="gd-url-hint muted">
-                    On the device itself: http://localhost:7333 · from any device on the same Wi-Fi: a URL above.
                   </div>
+                )}
+
+                {!isPass && isOpen && renderBody(s)}
+              </section>
+            )
+          })}
+        </div>
+      )}
+
+      <div className="gd-articles-title">How-to guides</div>
+      <div className="gd-list card">
+        {GUIDE_ARTICLES.map((a) => {
+          const isOpen = open.has('article-' + a.id)
+          return (
+            <section key={a.id} className="gd-step">
+              <div
+                className="gd-head is-clickable"
+                onClick={() => toggleOpen('article-' + a.id)}
+                role="button"
+                tabIndex={0}
+                aria-expanded={isOpen}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    toggleOpen('article-' + a.id)
+                  }
+                }}
+              >
+                <span className="gd-name">{a.title}</span>
+                <Icon name="chevronUp" size={15} className={'gd-chevron' + (isOpen ? '' : ' is-flip')} />
+              </div>
+              {isOpen && (
+                <div className="gd-body">
+                  <div className="gd-note muted">{a.intro}</div>
+                  <ol className="gd-points gd-steps">
+                    {a.steps.map((st, j) => (
+                      <li key={j}>{st}</li>
+                    ))}
+                  </ol>
+                  <div className="gd-label">If it doesn't work</div>
+                  <ul className="gd-points">
+                    {a.ifItFails.map((st, j) => (
+                      <li key={j}>{st}</li>
+                    ))}
+                  </ul>
                 </div>
               )}
-
-              {!isPass && isOpen && renderBody(s)}
             </section>
           )
         })}
-
-      <div className="gd-articles-title muted">How-to guides</div>
-      {GUIDE_ARTICLES.map((a) => {
-        const isOpen = open.has('article-' + a.id)
-        return (
-          <section key={a.id} className="gd-step card">
-            <div
-              className="gd-head is-clickable"
-              onClick={() => toggleOpen('article-' + a.id)}
-              role="button"
-              tabIndex={0}
-              aria-expanded={isOpen}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  toggleOpen('article-' + a.id)
-                }
-              }}
-            >
-              <span className="gd-name">{a.title}</span>
-              <Icon name="chevronUp" size={15} className={'gd-chevron' + (isOpen ? '' : ' is-flip')} />
-            </div>
-            {isOpen && (
-              <div className="gd-body">
-                <div className="gd-note muted">{a.intro}</div>
-                <ol className="gd-points gd-steps">
-                  {a.steps.map((st, j) => (
-                    <li key={j}>{st}</li>
-                  ))}
-                </ol>
-                <div className="gd-label muted">If it doesn't work</div>
-                <ul className="gd-points">
-                  {a.ifItFails.map((st, j) => (
-                    <li key={j}>{st}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
-        )
-      })}
+      </div>
     </div>
   )
 }

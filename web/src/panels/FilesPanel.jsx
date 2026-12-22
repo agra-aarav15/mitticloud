@@ -1,5 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
+import { PageHead } from '../ui.jsx'
 import { listFiles, downloadUrl, humanizeBytes, toast } from '../api.js'
 import CodeEditor from './CodeEditor.jsx'
 import './FilesPanel.css'
@@ -413,28 +414,28 @@ export default function FilesPanel() {
         }
       }}
     >
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">File Drive</h1>
-          <p className="page-sub">
-            Browse, search, upload, download ZIPs, and edit text or code files in your vault.
-          </p>
-        </div>
-        {usage && (
-          <div className="fl-usage">
-            <span className="chip chip-accent">
-              <Icon name="cloud" size={12} />
-              vault · {humanizeBytes(usage.total)}
-            </span>
-            {usage.tree && usage.tree[0] && (
+      <PageHead
+        index="03"
+        eyebrow="Files"
+        title="File Drive"
+        sub="Browse, search, upload, download ZIPs, and edit text or code files in your vault."
+        actions={
+          usage && (
+            <div className="fl-usage">
               <span className="chip">
-                <Icon name="folder" size={12} />
-                {topUsageLabel(usage.tree[0])}
+                <Icon name="cloud" size={12} />
+                vault · {humanizeBytes(usage.total)}
               </span>
-            )}
-          </div>
-        )}
-      </div>
+              {usage.tree && usage.tree[0] && (
+                <span className="chip">
+                  <Icon name="folder" size={12} />
+                  {topUsageLabel(usage.tree[0])}
+                </span>
+              )}
+            </div>
+          )
+        }
+      />
 
       <div className="fl-toolbar card">
         <div className="fl-toolbar-top">
@@ -695,7 +696,7 @@ export default function FilesPanel() {
           <div className="empty-sub">
             Drag and drop files here, or use Upload files / New folder above.
           </div>
-          <button className="btn btn-primary" onClick={startUploadPick} disabled={uploading}>
+          <button className="btn" onClick={startUploadPick} disabled={uploading}>
             <Icon name="upload" size={15} /> Upload files
           </button>
         </div>
