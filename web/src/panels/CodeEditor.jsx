@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '../icons.jsx'
 import { fetchFileContent, saveFileContent, toast } from '../api.js'
 import './CodeEditor.css'
@@ -63,7 +64,7 @@ export default function CodeEditor({ path, onClose }) {
     onClose(Boolean(dirty && content !== null))
   }
 
-  return (
+  return createPortal(
     <div className="ce-backdrop" role="dialog" aria-modal="true" aria-label={'Edit ' + path}>
       <div className="ce card">
         <header className="ce-head">
@@ -131,6 +132,7 @@ export default function CodeEditor({ path, onClose }) {
           <span>Ctrl+S saves</span>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

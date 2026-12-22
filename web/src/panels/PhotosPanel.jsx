@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '../icons.jsx'
 import { PageHead } from '../ui.jsx'
 import { fetchPhotos, humanizeBytes, timeAgo, toast } from '../api.js'
@@ -503,98 +504,100 @@ export default function PhotosPanel() {
         </div>
       )}
 
-      {lightboxPhoto && (
-        <div
-          className="ph-lightbox"
-          role="dialog"
-          aria-modal="true"
-          aria-label={'Viewing ' + lightboxPhoto.name}
-          onClick={() => {
-            setLightboxPath(null)
-            setConfirmOne(null)
-          }}
-        >
-          <div className="ph-lb-card card" onClick={(e) => e.stopPropagation()}>
-            <header className="ph-lb-head">
-              <div className="ph-lb-title-wrap">
-                <div className="ph-lb-title">{lightboxPhoto.name}</div>
-                <div className="ph-lb-sub muted">
-                  {humanizeBytes(lightboxPhoto.size)}
-                  {lightboxPhoto.uploadedAt ? ' · ' + timeAgo(lightboxPhoto.uploadedAt) : ''}
+      {lightboxPhoto &&
+        createPortal(
+          <div
+            className="ph-lightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-label={'Viewing ' + lightboxPhoto.name}
+            onClick={() => {
+              setLightboxPath(null)
+              setConfirmOne(null)
+            }}
+          >
+            <div className="ph-lb-card card" onClick={(e) => e.stopPropagation()}>
+              <header className="ph-lb-head">
+                <div className="ph-lb-title-wrap">
+                  <div className="ph-lb-title">{lightboxPhoto.name}</div>
+                  <div className="ph-lb-sub muted">
+                    {humanizeBytes(lightboxPhoto.size)}
+                    {lightboxPhoto.uploadedAt ? ' · ' + timeAgo(lightboxPhoto.uploadedAt) : ''}
+                  </div>
                 </div>
-              </div>
-              <div className="ph-lb-actions">
-                <button
-                  className={'btn btn-sm' + (lightboxPhoto.favorite ? ' chip-accent' : '')}
-                  onClick={() => toggleFav(lightboxPhoto)}
-                >
-                  <Icon name="star" size={14} />
-                  {lightboxPhoto.favorite ? 'Favorited' : 'Favorite'}
-                </button>
-                <a className="btn btn-sm" href={lightboxPhoto.url} download={lightboxPhoto.name}>
-                  <Icon name="download" size={14} /> Download
-                </a>
-                {confirmOne === lightboxPhoto.path ? (
+                <div className="ph-lb-actions">
                   <button
-                    className="btn btn-sm btn-danger"
-                    onClick={() => onDeleteConfirmed(lightboxPhoto)}
-                    disabled={deleting}
+                    className={'btn btn-sm' + (lightboxPhoto.favorite ? ' chip-accent' : '')}
+                    onClick={() => toggleFav(lightboxPhoto)}
                   >
-                    {deleting ? 'Deleting…' : 'Confirm delete'}
+                    <Icon name="star" size={14} />
+                    {lightboxPhoto.favorite ? 'Favorited' : 'Favorite'}
                   </button>
-                ) : (
+                  <a className="btn btn-sm" href={lightboxPhoto.url} download={lightboxPhoto.name}>
+                    <Icon name="download" size={14} /> Download
+                  </a>
+                  {confirmOne === lightboxPhoto.path ? (
+                    <button
+                      className="btn btn-sm btn-danger"
+                      onClick={() => onDeleteConfirmed(lightboxPhoto)}
+                      disabled={deleting}
+                    >
+                      {deleting ? 'Deleting…' : 'Confirm delete'}
+                    </button>
+                  ) : (
+                    <button
+                      className="btn btn-sm btn-danger"
+                      onClick={() => setConfirmOne(lightboxPhoto.path)}
+                    >
+                      <Icon name="trash" size={14} /> Delete
+                    </button>
+                  )}
                   <button
-                    className="btn btn-sm btn-danger"
-                    onClick={() => setConfirmOne(lightboxPhoto.path)}
+                    className="btn iconbtn"
+                    onClick={() => {
+                      setLightboxPath(null)
+                      setConfirmOne(null)
+                    }}
+                    aria-label="Close photo viewer"
                   >
-                    <Icon name="trash" size={14} /> Delete
+                    <Icon name="x" size={16} />
+                  </button>
+                </div>
+              </header>
+
+              <div className="ph-lb-stage">
+                {visiblePhotos.length > 1 && (
+                  <button
+                    className="ph-lb-nav is-prev"
+                    onClick={() => {
+                      const prev = stepLightboxIndex(visiblePhotos, lightboxPhoto.path, -1)
+                      if (prev) setLightboxPath(prev.path)
+                      setConfirmOne(null)
+                    }}
+                    aria-label="Previous photo"
+                  >
+                    <Icon name="chevronLeft" size={20} />
                   </button>
                 )}
-                <button
-                  className="btn iconbtn"
-                  onClick={() => {
-                    setLightboxPath(null)
-                    setConfirmOne(null)
-                  }}
-                  aria-label="Close photo viewer"
-                >
-                  <Icon name="x" size={16} />
-                </button>
+                <img src={lightboxPhoto.url} alt={lightboxPhoto.name} />
+                {visiblePhotos.length > 1 && (
+                  <button
+                    className="ph-lb-nav is-next"
+                    onClick={() => {
+                      const next = stepLightboxIndex(visiblePhotos, lightboxPhoto.path, 1)
+                      if (next) setLightboxPath(next.path)
+                      setConfirmOne(null)
+                    }}
+                    aria-label="Next photo"
+                  >
+                    <Icon name="chevronRight" size={20} />
+                  </button>
+                )}
               </div>
-            </header>
-
-            <div className="ph-lb-stage">
-              {visiblePhotos.length > 1 && (
-                <button
-                  className="ph-lb-nav is-prev"
-                  onClick={() => {
-                    const prev = stepLightboxIndex(visiblePhotos, lightboxPhoto.path, -1)
-                    if (prev) setLightboxPath(prev.path)
-                    setConfirmOne(null)
-                  }}
-                  aria-label="Previous photo"
-                >
-                  <Icon name="chevronLeft" size={20} />
-                </button>
-              )}
-              <img src={lightboxPhoto.url} alt={lightboxPhoto.name} />
-              {visiblePhotos.length > 1 && (
-                <button
-                  className="ph-lb-nav is-next"
-                  onClick={() => {
-                    const next = stepLightboxIndex(visiblePhotos, lightboxPhoto.path, 1)
-                    if (next) setLightboxPath(next.path)
-                    setConfirmOne(null)
-                  }}
-                  aria-label="Next photo"
-                >
-                  <Icon name="chevronRight" size={20} />
-                </button>
-              )}
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

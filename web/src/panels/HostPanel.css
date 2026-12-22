@@ -320,6 +320,13 @@
 .hs-env {
   position: relative;
 }
+.hs-env:not(.open) {
+  display: inline-flex;
+  align-items: center;
+}
+.hs-env:not(.open) > .xwrap {
+  display: none;
+}
 .hs-env.open {
   flex: 1 1 100%;
 }
