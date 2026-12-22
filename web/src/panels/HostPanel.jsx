@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
+import { PageHead } from '../ui.jsx'
 import {
   toast,
   humanizeBytes,
@@ -707,14 +708,12 @@ export default function HostPanel() {
 
   return (
     <div className="hs-panel">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">MittiHost</h1>
-          <p className="page-sub">
-            Host static websites at /s/&lt;name&gt; or live Node.js &amp; custom backend apps directly from this device.
-          </p>
-        </div>
-      </div>
+      <PageHead
+        index="01"
+        eyebrow="Projects"
+        title="Your projects"
+        sub="Add a folder or a ZIP. MittiCloud builds it, runs it and gives you a link — right from this device."
+      />
 
       {live && (
         <section className="hs-live card" aria-label="Publish result">
@@ -816,7 +815,7 @@ export default function HostPanel() {
                   className="btn"
                   disabled={publishing}
                   onClick={createStarterSite}
-                  title="Creates a clean sample page so you can test MittiHost in one click"
+                  title="Creates a clean sample page so you can see how hosting works"
                 >
                   <Icon name="bolt" size={15} />
                   Create sample site
@@ -956,7 +955,7 @@ export default function HostPanel() {
       />
 
       <section className="hs-block stag">
-        <div className="hs-label muted">Your projects</div>
+        <div className="hs-label muted">All projects</div>
         {sites === null || apps === null ? (
           <div className="hs-card card" aria-hidden="true">
             {[0, 1].map((i) => (
@@ -971,13 +970,13 @@ export default function HostPanel() {
             <div className="empty-icon" aria-hidden="true">
               <Icon name="globe" size={22} />
             </div>
-            <div className="empty-title">No hosted sites or apps yet</div>
+            <div className="empty-title">No projects yet</div>
             <div className="empty-sub">
-              Choose any project folder, upload a ZIP, or click Create sample site above to put a
-              website live in seconds.
+              Your projects show up here with their link, logs and run controls. Add a folder or
+              a ZIP above, or try a sample site to see how it works.
             </div>
-            <button className="btn btn-primary" onClick={createStarterSite} disabled={publishing}>
-              <Icon name="bolt" size={15} /> Create sample site
+            <button className="btn" onClick={createStarterSite} disabled={publishing}>
+              <Icon name="bolt" size={15} /> Try a sample site
             </button>
           </div>
         ) : (

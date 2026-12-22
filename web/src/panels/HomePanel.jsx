@@ -1,41 +1,46 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../icons.jsx'
+import { SectionHead, EmptyState, SkeletonRows } from '../ui.jsx'
 import {
   fetchStatus,
-  fetchPhotos,
   fetchApps,
-  fetchTasks,
-  fetchTunnel,
-  listFiles,
-  copyText,
   humanizeBytes,
   humanizeUptime,
   timeAgo,
+  copyText,
   toast
 } from '../api.js'
-import { useCountUp } from '../useMotion.js'
-import {
-  buildOnboardingSteps,
-  deviceRoleLabel,
-  pickPrimaryReach,
-  powerSummary
-} from '../homeModel.js'
+import { deviceRoleLabel, pickPrimaryReach, powerSummary } from '../homeModel.js'
 import './HomePanel.css'
+
+function siteUrl(name) {
+  return window.location.origin + '/s/' + name + '/'
+}
+
+function appUrl(port) {
+  return 'http://' + window.location.hostname + ':' + port
+}
+
+function appStateLabel(app) {
+  const step = app.deployStep || ''
+  if (step === 'waiting') return 'Waiting'
+  if (step === 'installing') return 'Installing'
+  if (step === 'building') return 'Building'
+  if (step === 'starting') return 'Starting'
+  if (step.startsWith('failed:')) return 'Failed at ' + step.slice(7)
+  if (app.state === 'running') return 'Live'
+  if (app.state === 'starting') return 'Starting'
+  if (app.state === 'crashed') return 'Crashed'
+  return 'Stopped'
+}
 
 export default function HomePanel({ onGoTo }) {
   const [status, setStatus] = useState(null)
   const [statusAt, setStatusAt] = useState(0)
-  const [tunnel, setTunnel] = useState(null)
-  const [sites, setSites] = useState([])
-  const [apps, setApps] = useState([])
-  const [photoCount, setPhotoCount] = useState(0)
-  const [fileCount, setFileCount] = useState(0)
-  const [taskCount, setTaskCount] = useState(0)
-  const [lastSite, setLastSite] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+  const [sites, setSites] = useState(null)
+  const [apps, setApps] = useState(null)
   const [, setTick] = useState(0)
-
-  const photoN = useCountUp(photoCount)
-  const hostedN = useCountUp(sites.length + apps.length)
 
   useEffect(() => {
     const t = setInterval(() => setTick((x) => x + 1), 1000)
@@ -43,330 +48,311 @@ export default function HomePanel({ onGoTo }) {
   }, [])
 
   const load = useCallback(async () => {
-    const [stRes, tunRes, sitesRes, appsRes, photosRes, filesRes, tasksRes] = await Promise.allSettled([
+    const [stRes, sitesRes, appsRes] = await Promise.allSettled([
       fetchStatus(),
-      fetchTunnel(),
       fetch('/api/sites').then((r) => r.json()),
-      fetchApps(),
-      fetchPhotos(),
-      listFiles(''),
-      fetchTasks()
+      fetchApps()
     ])
-
     if (stRes.status === 'fulfilled') {
       setStatus(stRes.value)
       setStatusAt(Date.now())
+      setLoadError(false)
+    } else {
+      setLoadError(true)
     }
-    if (tunRes.status === 'fulfilled') setTunnel(tunRes.value)
-    if (sitesRes.status === 'fulfilled') {
-      const siteList = sitesRes.value.sites || []
-      setSites(siteList)
-      if (siteList.length) {
-        const newest = siteList
-          .slice()
-          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0]
-        setLastSite(newest)
-      }
-    }
-    if (appsRes.status === 'fulfilled') {
-      setApps(Array.isArray(appsRes.value) ? appsRes.value : [])
-    }
-    if (photosRes.status === 'fulfilled') {
-      setPhotoCount(Array.isArray(photosRes.value) ? photosRes.value.length : 0)
-    }
-    if (filesRes.status === 'fulfilled') {
-      const entries = filesRes.value && Array.isArray(filesRes.value.entries) ? filesRes.value.entries : []
-      setFileCount(entries.length)
-    }
-    if (tasksRes.status === 'fulfilled') {
-      setTaskCount(Array.isArray(tasksRes.value) ? tasksRes.value.length : 0)
-    }
+    setSites(sitesRes.status === 'fulfilled' ? sitesRes.value.sites || [] : [])
+    setApps(appsRes.status === 'fulfilled' && Array.isArray(appsRes.value) ? appsRes.value : [])
   }, [])
 
   useEffect(() => {
     load()
   }, [load])
 
+  const loading = sites === null || apps === null
+  const projects = [
+    ...(sites || []).map((s) => ({
+      key: 'site-' + s.name,
+      name: s.name,
+      kind: 'Static site',
+      url: siteUrl(s.name),
+      live: true,
+      chip: 'Live',
+      tone: 'chip-ok',
+      meta:
+        (s.fileCount || 0) +
+        (s.fileCount === 1 ? ' file' : ' files') +
+        ' · ' +
+        humanizeBytes(s.bytes || 0) +
+        (s.createdAt ? ' · added ' + timeAgo(s.createdAt) : '')
+    })),
+    ...(apps || []).map((a) => ({
+      key: 'app-' + a.name,
+      name: a.name,
+      kind: 'Node app',
+      url: a.port ? appUrl(a.port) : null,
+      live: a.state === 'running',
+      chip: appStateLabel(a),
+      tone:
+        a.state === 'running'
+          ? 'chip-ok'
+          : a.state === 'crashed' || (a.deployStep || '').startsWith('failed:')
+            ? 'chip-danger'
+            : '',
+      meta:
+        (a.fileCount || 0) +
+        (a.fileCount === 1 ? ' file' : ' files') +
+        ' · ' +
+        humanizeBytes(a.bytes || 0) +
+        (a.ramMB != null ? ' · ' + a.ramMB + ' MB RAM' : '')
+    }))
+  ]
+  const runningCount = (apps || []).filter((a) => a.state === 'running').length
+
   const battery = status && status.battery
   const storage = status && status.storage
   const uptimeSec = status
     ? Math.max(0, (status.uptimeSec || 0) + Math.floor((Date.now() - statusAt) / 1000))
     : 0
-  const runningApps = apps.filter((a) => a.state === 'running').length
   const reach = pickPrimaryReach({
     status,
-    tunnel,
     origin: typeof window !== 'undefined' ? window.location.origin : ''
   })
-
-  const steps = buildOnboardingSteps({
-    reach,
-    photoCount,
-    fileCount,
-    siteCount: sites.length,
-    appCount: apps.length,
-    taskCount
-  })
-  const doneCount = steps.filter((s) => s.done).length
-  const nextStep = steps.find((s) => !s.done) || null
 
   const copyReach = async () => {
     if (!reach) return
     const ok = await copyText(reach.url)
-    toast(ok ? 'Cloud URL copied' : "Couldn't copy — copy it manually: " + reach.url, ok ? 'ok' : 'info')
+    toast(ok ? 'Link copied' : "Couldn't copy — copy it by hand: " + reach.url, ok ? 'ok' : 'info')
   }
 
   return (
-    <div className="hm-panel">
-      {/* 1. Purpose Hero: what it is, what you get, live vitals, and reach link */}
-      <section className="hm-hero card">
-        <div className="hm-hero-top">
-          <div className="hm-hero-copy">
-            <div className="hm-eyebrow">
-              <span className="chip chip-accent">
-                <span className="livedot" aria-hidden="true" />
-                {status ? deviceRoleLabel(status.device) : 'Running locally'}
-              </span>
-              <span className="hm-eyebrow-note muted">Zero subscriptions · Your hardware</span>
-            </div>
-            <h1 className="hm-title">Your phone is the laptop. Your phone is the server.</h1>
-            <p className="hm-lede">
-              No laptop, no rented server, no monthly bill. Write code, host a site or a Node
-              app, back up your photos, and share a live link — all from this device.
-            </p>
+    <div className="hm">
+      {/* ----- Hero ------------------------------------------------------ */}
+      <section className="hero">
+        <div className="hero-copy">
+          <div className="hero-kicker">
+            <span className="hero-dot" aria-hidden="true" />
+            <span>MittiCloud</span>
+            <span className="hero-kicker-sep" aria-hidden="true" />
+            <span>Build from your phone</span>
           </div>
 
-          <div className="hm-hero-cta">
-            {nextStep ? (
-              <button className="btn btn-primary" onClick={() => onGoTo(nextStep.tab)}>
-                <span>Next: {nextStep.title}</span>
-                <Icon name="arrowRight" size={15} />
-              </button>
-            ) : (
-              <button className="btn btn-primary" onClick={() => onGoTo('host')}>
-                <Icon name="globe" size={15} />
-                <span>Host a project</span>
-              </button>
-            )}
-            <button className="btn" onClick={() => onGoTo('status')}>
-              <Icon name="gauge" size={15} />
-              <span>System status</span>
+          <h1 className="hero-title">
+            <span className="hero-line">
+              <span>Build and run web</span>
+            </span>
+            <span className="hero-line">
+              <span>projects from your phone.</span>
+            </span>
+          </h1>
+
+          <p className="hero-lede">
+            Add a folder or a ZIP. MittiCloud builds it and keeps it running on your phone or a
+            small server — so you can ship a site or a Node app with no PC, no account and no
+            monthly bill.
+          </p>
+
+          <div className="hero-cta">
+            <button
+              className="btn btn-primary btn-lg"
+              type="button"
+              onClick={() => onGoTo('host')}
+            >
+              Start a project
+              <Icon name="arrowRight" size={16} className="arr" />
             </button>
           </div>
+
+          <p className="hero-note">
+            Free and open source. Works on an old Android phone, Termux, or a small VPS.
+          </p>
         </div>
 
-        {/* Live vitals strip */}
-        <div className="hm-vitals">
-          <div className="hm-vital">
-            <span className="hm-vital-label muted">Uptime</span>
-            <span className="hm-vital-val">{status ? humanizeUptime(uptimeSec) : '—'}</span>
+        <aside className="hero-side" aria-label="How it works">
+          <div className="steps-panel">
+            <span className="mono-label">From folder to live link</span>
+            <ol className="hsteps">
+              <li>
+                <span className="hstep-n">1</span>
+                <div>
+                  <b>Add your project</b>
+                  <span>Pick a folder or drop a ZIP.</span>
+                </div>
+              </li>
+              <li>
+                <span className="hstep-n">2</span>
+                <div>
+                  <b>MittiCloud builds it</b>
+                  <span>Static files serve at once. Node apps install and build for you.</span>
+                </div>
+              </li>
+              <li>
+                <span className="hstep-n">3</span>
+                <div>
+                  <b>Open or share the link</b>
+                  <span>Use it on Wi-Fi, Tailscale, or a public tunnel.</span>
+                </div>
+              </li>
+            </ol>
           </div>
-          <div className="hm-vital">
-            <span className="hm-vital-label muted">Power</span>
-            <span className="hm-vital-val">{powerSummary(battery)}</span>
-          </div>
-          <div className="hm-vital">
-            <span className="hm-vital-label muted">Free storage</span>
-            <span className="hm-vital-val">
-              {storage && storage.free != null ? humanizeBytes(storage.free) : '—'}
-            </span>
-          </div>
-          <div className="hm-vital">
-            <span className="hm-vital-label muted">Live hosted</span>
-            <span className="hm-vital-val">
-              {sites.length} {sites.length === 1 ? 'site' : 'sites'}
-              {runningApps > 0 ? ' · ' + runningApps + ' running' : ''}
-            </span>
-          </div>
-        </div>
+        </aside>
+      </section>
 
-        {/* Primary reach URL right on the first screen */}
-        {reach && (
-          <div className="hm-reach">
-            <div className="hm-reach-left">
-              <span className="chip chip-accent">{reach.label}</span>
-              <span className="hm-reach-hint muted">Open this cloud on another device:</span>
-              <code className="hm-reach-url">{reach.url}</code>
-            </div>
-            <div className="hm-reach-actions">
-              <button className="btn btn-sm" onClick={copyReach}>
-                <Icon name="copy" size={14} /> Copy link
+      {loadError && (
+        <div className="banner err hm-banner">
+          <Icon name="alert" size={16} />
+          <span>The server is not answering. Check that MittiCloud is running, then retry.</span>
+          <button className="btn btn-sm" type="button" onClick={load}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* ----- Projects -------------------------------------------------- */}
+      <section className="hm-section" aria-label="Projects">
+        <SectionHead
+          title="Projects"
+          count={loading ? undefined : projects.length}
+          aside={
+            projects.length > 0 ? (
+              <button className="hm-link" type="button" onClick={() => onGoTo('host')}>
+                Manage projects <Icon name="arrowRight" size={14} />
               </button>
-              <button className="btn btn-sm" onClick={() => onGoTo('remote')}>
-                Remote &amp; SSH <Icon name="arrowRight" size={13} />
+            ) : null
+          }
+        />
+        {loading ? (
+          <SkeletonRows rows={2} height={64} />
+        ) : projects.length === 0 ? (
+          <EmptyState
+            icon="globe"
+            title="No projects yet"
+            sub="Your projects show up here with their link and status. Use Start a project above to add your first one."
+          />
+        ) : (
+          <div className="proj-list">
+            {projects.slice(0, 4).map((p) => (
+              <div className="proj-row" key={p.key}>
+                <span className={'proj-dot' + (p.live ? ' is-live' : '')} aria-hidden="true" />
+                <div className="proj-main">
+                  <div className="proj-name-row">
+                    <span className="proj-name">{p.name}</span>
+                    <span className="chip">{p.kind}</span>
+                    <span className={'chip ' + p.tone}>{p.chip}</span>
+                  </div>
+                  <div className="proj-meta">{p.meta}</div>
+                </div>
+                <div className="proj-actions">
+                  {p.url && (
+                    <a
+                      className="btn btn-sm"
+                      href={p.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={'Open ' + p.name}
+                    >
+                      Open <Icon name="external" size={13} />
+                    </a>
+                  )}
+                  <button
+                    className="btn btn-sm btn-ghost"
+                    type="button"
+                    onClick={() => onGoTo('host')}
+                  >
+                    Details
+                  </button>
+                </div>
+              </div>
+            ))}
+            {projects.length > 4 && (
+              <button className="hm-more" type="button" onClick={() => onGoTo('host')}>
+                View all {projects.length} projects
+                <Icon name="arrowRight" size={14} />
               </button>
-            </div>
+            )}
           </div>
         )}
       </section>
 
-      {/* 2. Four core capabilities — clear value, live metrics, direct doors */}
-      <section className="hm-section" aria-label="Cloud capabilities">
-        <div className="hm-section-head">
-          <h2 className="hm-section-title">What you can do here</h2>
-          <span className="muted hm-section-sub">Pick a workspace to get started</span>
-        </div>
-
-        <div className="hm-tiles">
-          <button className="hm-tile card" onClick={() => onGoTo('photos')}>
-            <div className="hm-tile-top">
-              <span className="hm-tile-icon">
-                <Icon name="image" size={20} />
-              </span>
-              <span className="chip">{photoN} {photoCount === 1 ? 'photo' : 'photos'}</span>
-            </div>
-            <div className="hm-tile-body">
-              <span className="hm-tile-name">Photo Vault</span>
-              <span className="hm-tile-desc muted">
-                Private photo backup with duplicate skipping, favorites, and lightbox viewer.
-              </span>
-            </div>
-            <span className="hm-tile-cta">
-              Open Photos <Icon name="arrowRight" size={14} />
+      {/* ----- Also on this device --------------------------------------- */}
+      <section className="hm-section" aria-label="More in MittiCloud">
+        <SectionHead title="Also on this device" note="Private, and only yours" />
+        <div className="more-grid">
+          <button className="more-tile" type="button" onClick={() => onGoTo('photos')}>
+            <span className="more-icon">
+              <Icon name="image" size={17} />
             </span>
+            <span className="more-copy">
+              <b>Photos</b>
+              <span>Back up your camera roll without a cloud account.</span>
+            </span>
+            <Icon name="arrowUpRight" size={15} className="more-arr" />
           </button>
-
-          <button className="hm-tile card" onClick={() => onGoTo('files')}>
-            <div className="hm-tile-top">
-              <span className="hm-tile-icon">
-                <Icon name="folder" size={20} />
-              </span>
-              <span className="chip">{fileCount} {fileCount === 1 ? 'item' : 'items'} at root</span>
-            </div>
-            <div className="hm-tile-body">
-              <span className="hm-tile-name">File Drive</span>
-              <span className="hm-tile-desc muted">
-                Upload folders, search files, download ZIPs, and edit code files in-browser.
-              </span>
-            </div>
-            <span className="hm-tile-cta">
-              Browse Files <Icon name="arrowRight" size={14} />
+          <button className="more-tile" type="button" onClick={() => onGoTo('files')}>
+            <span className="more-icon">
+              <Icon name="folder" size={17} />
             </span>
+            <span className="more-copy">
+              <b>Files</b>
+              <span>Keep files on your own drive and edit code in the browser.</span>
+            </span>
+            <Icon name="arrowUpRight" size={15} className="more-arr" />
           </button>
-
-          <button className="hm-tile card" onClick={() => onGoTo('host')}>
-            <div className="hm-tile-top">
-              <span className="hm-tile-icon">
-                <Icon name="globe" size={20} />
-              </span>
-              <span className="chip">{hostedN > 0 ? hostedN + ' hosted' : 'Ready'}</span>
-            </div>
-            <div className="hm-tile-body">
-              <span className="hm-tile-name">Sites &amp; App Host</span>
-              <span className="hm-tile-desc muted">
-                Serve static websites, Next.js or Node backends, and expose a Cloudflare tunnel URL.
-              </span>
-            </div>
-            <span className="hm-tile-cta">
-              Host a Project <Icon name="arrowRight" size={14} />
+          <button className="more-tile" type="button" onClick={() => onGoTo('remote')}>
+            <span className="more-icon">
+              <Icon name="terminal" size={17} />
             </span>
-          </button>
-
-          <button className="hm-tile card" onClick={() => onGoTo('remote')}>
-            <div className="hm-tile-top">
-              <span className="hm-tile-icon">
-                <Icon name="terminal" size={20} />
-              </span>
-              <span className="chip">Wi-Fi · SSH</span>
-            </div>
-            <div className="hm-tile-body">
-              <span className="hm-tile-name">Remote &amp; SSH Door</span>
-              <span className="hm-tile-desc muted">
-                Pair a laptop, share coding-agent memories, or open an SSH shell for remote tools.
-              </span>
-            </div>
-            <span className="hm-tile-cta">
-              Connect Devices <Icon name="arrowRight" size={14} />
+            <span className="more-copy">
+              <b>Remote and SSH</b>
+              <span>Connect a laptop or a coding agent to this device.</span>
             </span>
+            <Icon name="arrowUpRight" size={15} className="more-arr" />
           </button>
         </div>
       </section>
 
-      {/* 3. First-run clarity + recent work */}
-      <div className="hm-bottom-grid">
-        <section className="hm-onboard card">
-          <div className="hm-onboard-head">
-            <div>
-              <h2 className="hm-card-title">Quick-start path</h2>
-              <p className="hm-card-sub muted">
-                {doneCount === steps.length
-                  ? 'All core workflows are active on this cloud.'
-                  : 'Complete these steps to put your cloud to work.'}
-              </p>
-            </div>
-            <span className={'chip ' + (doneCount === steps.length ? 'chip-ok' : 'chip-accent')}>
-              {doneCount}/{steps.length} done
-            </span>
-          </div>
-
-          <div className="hm-progress-track" aria-hidden="true">
-            <div
-              className="hm-progress-fill"
-              style={{ width: Math.round((doneCount / steps.length) * 100) + '%' }}
-            />
-          </div>
-
-          <div className="hm-steps-list">
-            {steps.map((s) => (
-              <div key={s.id} className={'hm-step-item' + (s.done ? ' is-done' : '')}>
-                <span className={'hm-step-check' + (s.done ? ' is-done' : '')} aria-hidden="true">
-                  {s.done ? <Icon name="check" size={12} /> : null}
-                </span>
-                <div className="hm-step-copy">
-                  <div className="hm-step-title">{s.title}</div>
-                  <div className="hm-step-desc muted">{s.desc}</div>
-                </div>
-                <button className="btn btn-sm" onClick={() => onGoTo(s.tab)}>
-                  {s.actionLabel}
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <div className="hm-side-col">
-          {lastSite && (
-            <section className="hm-recent card">
-              <div className="hm-label muted">Continue where you left off</div>
-              <div className="hm-recent-row">
-                <div className="hm-recent-info">
-                  <span className="hm-recent-name">{lastSite.name}</span>
-                  <span className="muted hm-recent-meta">Static site · {timeAgo(lastSite.createdAt)}</span>
-                </div>
-                <div className="hm-recent-actions">
-                  <a
-                    className="btn btn-sm btn-primary"
-                    href={'/s/' + lastSite.name + '/'}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open <Icon name="external" size={13} />
-                  </a>
-                  <button className="btn btn-sm" onClick={() => onGoTo('host')}>
-                    Manage
-                  </button>
-                </div>
-              </div>
-            </section>
-          )}
-
-          <section className="hm-checklist-card card">
-            <div className="hm-label muted">Device setup &amp; guides</div>
-            <p className="hm-card-sub muted">
-              View the live system checklist (APK, battery protection, Tailscale) and step-by-step
-              guides for ZCode/Cursor SSH and Next.js hosting.
-            </p>
-            <div className="hm-checklist-actions">
-              <button className="btn btn-sm" onClick={() => onGoTo('guides')}>
-                <Icon name="shield" size={14} /> Open Setup Checklist
-              </button>
-              <button className="btn btn-sm" onClick={() => onGoTo('status')}>
-                <Icon name="bolt" size={14} /> Automations &amp; Backups
-              </button>
-            </div>
-          </section>
+      {/* ----- Quiet status strip ---------------------------------------- */}
+      <section className="hm-status" aria-label="Device status">
+        <div className="hm-status-item">
+          <span className="mono-label">Server</span>
+          <span className="hm-status-value">
+            {loading ? 'Checking…' : status ? deviceRoleLabel(status.device) : 'Offline'}
+          </span>
         </div>
-      </div>
+        <div className="hm-status-item">
+          <span className="mono-label">Uptime</span>
+          <span className="hm-status-value">{loading || !status ? '—' : humanizeUptime(uptimeSec)}</span>
+        </div>
+        <div className="hm-status-item">
+          <span className="mono-label">Power</span>
+          <span className="hm-status-value">{loading ? '—' : powerSummary(battery)}</span>
+        </div>
+        <div className="hm-status-item">
+          <span className="mono-label">Free space</span>
+          <span className="hm-status-value">
+            {loading ? '—' : storage && storage.free != null ? humanizeBytes(storage.free) : '—'}
+          </span>
+        </div>
+        <div className="hm-status-item hm-status-reach">
+          <span className="mono-label">Open from another device</span>
+          {reach ? (
+            <span className="hm-reach">
+              <code>{reach.url.replace(/^https?:\/\//, '')}</code>
+              <button className="hm-link" type="button" onClick={copyReach}>
+                <Icon name="copy" size={13} /> Copy
+              </button>
+            </span>
+          ) : (
+            <span className="hm-status-value">Not reachable yet</span>
+          )}
+        </div>
+      </section>
+
+      <button className="hm-manage" type="button" onClick={() => onGoTo('host')}>
+        {runningCount > 0
+          ? runningCount + (runningCount === 1 ? ' app is running now' : ' apps are running now')
+          : 'Manage projects, runs and logs'}{' '}
+        <Icon name="arrowRight" size={14} />
+      </button>
     </div>
   )
 }

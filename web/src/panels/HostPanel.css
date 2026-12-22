@@ -13,18 +13,23 @@
 }
 
 .hs-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 2px;
 }
 
 /* Add project form */
 .hs-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
 }
 .hs-form-row {
   display: flex;
@@ -109,19 +114,18 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 16px;
+  padding: 16px 18px;
+  border-radius: var(--r-lg);
   border-color: var(--ok-border);
-  background: linear-gradient(135deg, var(--ok-soft), transparent 60%), var(--surface);
+  background: var(--ok-soft);
   flex-wrap: wrap;
 }
 .hs-live-dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--ok);
-  box-shadow: 0 0 0 4px var(--ok-soft);
   flex-shrink: 0;
-  animation: mitti-ping 2.2s ease-out infinite;
 }
 .hs-live-text {
   flex: 1;
@@ -147,10 +151,17 @@
 
 /* Site & App Cards */
 .hs-card {
-  padding: 15px 16px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.hs-card:hover {
+  border-color: var(--line-2);
 }
 .hs-card-head {
   display: flex;
