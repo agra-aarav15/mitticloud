@@ -316,7 +316,7 @@ export default function PhotosPanel() {
         }
       />
 
-      <div className="ph-toolbar card">
+      <div className="ph-toolbar">
         <div className="ph-actions">
           <button className="btn btn-primary" onClick={startPick} disabled={uploading || selecting}>
             {uploading ? <span className="spin" aria-hidden="true" /> : <Icon name="upload" size={16} />}

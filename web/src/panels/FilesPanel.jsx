@@ -437,7 +437,7 @@ export default function FilesPanel() {
         }
       />
 
-      <div className="fl-toolbar card">
+      <div className="fl-toolbar">
         <div className="fl-toolbar-top">
           <div className="fl-toolbar-left">
             <button

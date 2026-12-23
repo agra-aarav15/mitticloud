@@ -419,7 +419,7 @@ function Reach({ onGoTo }) {
           {rows.map((r) => (
             <div key={r.url} className="rp-list-row">
               <div className="rp-reach-meta">
-                <span className="chip" style={{ alignSelf: 'flex-start' }}>
+                <span className="chip">
                   {r.label}
                 </span>
                 <a className="rp-reach-url" href={r.url} target="_blank" rel="noreferrer">

@@ -1,9 +1,10 @@
 /* ==========================================================================
    MittiCloud — design system
    --------------------------------------------------------------------------
-   Calm, dark, editorial. A near-black neutral canvas, warm off-white ink and
-   one accent: amber, used only for the primary action and the active thing.
-   Visual reference: F:/agent/UI DESIGN/mittimotion (palette, type, motion).
+   Calm, monochrome, Vercel-inspired. A near-black neutral canvas, crisp
+   white/off-white ink, thin 1px hairlines, and soft 8-12px radii. Semantic
+   status colors (ok / warn / danger) are reserved strictly for live state,
+   health checks, and errors.
    One typeface (Geist Variable) plus Geist Mono for numbers, labels and code,
    both bundled locally so the app works with no internet at all.
    Every motion is eased and honours prefers-reduced-motion.
@@ -53,7 +54,7 @@
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* ----- Dark (default): near-black canvas, warm ink, one amber accent ----- */
+/* ----- Dark (default): near-black canvas, crisp monochrome -------------- */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
@@ -61,33 +62,33 @@
   --bg: #0a0a0b;
   --bg-2: #0e0e10;
   --bg-ambient: none;
-  --surface: #101012;
-  --surface-2: #141416;
-  --surface-3: #1a1a1d;
-  --surface-hover: #161618;
-  --surface-inverse: #f3f1ec;
+  --surface: #111113;
+  --surface-2: #161619;
+  --surface-3: #1c1c20;
+  --surface-hover: #18181b;
+  --surface-inverse: #fafafa;
   --surface-glass: #0e0e10;
   --nav-glass: #0e0e10;
-  --ink-inverse: #0a0a0b;
+  --ink-inverse: #09090b;
   --glass: #0e0e10;
-  --overlay: rgba(0, 0, 0, 0.62);
-  --modal-backdrop: rgba(0, 0, 0, 0.62);
+  --overlay: rgba(0, 0, 0, 0.68);
+  --modal-backdrop: rgba(0, 0, 0, 0.68);
   --code-bg: #0c0c0e;
 
-  --text: #f3f1ec;
-  --text-2: #a6a39d;
-  --text-3: #74716b;
-  --muted: #8b8883;
+  --text: #fafafa;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+  --muted: #8b8b94;
 
   --line: rgba(255, 255, 255, 0.08);
-  --line-2: rgba(255, 255, 255, 0.13);
-  --line-strong: rgba(255, 255, 255, 0.24);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --line-strong: rgba(255, 255, 255, 0.26);
 
-  --accent: #f5a524;
-  --accent-hover: #ffb53a;
-  --accent-ink: #1b1305;
-  --accent-soft: rgba(245, 165, 36, 0.1);
-  --accent-border: rgba(245, 165, 36, 0.42);
+  --accent: #fafafa;
+  --accent-hover: #e4e4e7;
+  --accent-ink: #09090b;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-border: rgba(255, 255, 255, 0.28);
 
   --ok: #57c785;
   --ok-text: #7ddba3;
@@ -121,40 +122,40 @@
   --scroll-thumb: #2a2a2e;
 }
 
-/* ----- Light: warm paper, deep ink, dark amber accent -------------------- */
+/* ----- Light: crisp paper, pure ink, monochrome ------------------------- */
 [data-theme='light'] {
   color-scheme: light;
 
-  --bg: #f7f7f4;
+  --bg: #fafafa;
   --bg-2: #ffffff;
   --bg-ambient: none;
   --surface: #ffffff;
-  --surface-2: #f3f2ef;
-  --surface-3: #ecebe7;
-  --surface-hover: #f5f4f1;
-  --surface-inverse: #16161a;
+  --surface-2: #f4f4f5;
+  --surface-3: #e4e4e7;
+  --surface-hover: #f4f4f5;
+  --surface-inverse: #09090b;
   --surface-glass: #ffffff;
   --nav-glass: #ffffff;
-  --ink-inverse: #f7f7f4;
+  --ink-inverse: #fafafa;
   --glass: #ffffff;
-  --overlay: rgba(20, 20, 18, 0.45);
-  --modal-backdrop: rgba(20, 20, 18, 0.45);
-  --code-bg: #f4f3f0;
+  --overlay: rgba(9, 9, 11, 0.45);
+  --modal-backdrop: rgba(9, 9, 11, 0.45);
+  --code-bg: #f4f4f5;
 
-  --text: #151513;
-  --text-2: #55534e;
-  --text-3: #7c7a74;
-  --muted: #6c6a64;
+  --text: #09090b;
+  --text-2: #52525b;
+  --text-3: #71717a;
+  --muted: #63636b;
 
-  --line: rgba(20, 20, 18, 0.09);
-  --line-2: rgba(20, 20, 18, 0.15);
-  --line-strong: rgba(20, 20, 18, 0.3);
+  --line: rgba(9, 9, 11, 0.09);
+  --line-2: rgba(9, 9, 11, 0.15);
+  --line-strong: rgba(9, 9, 11, 0.3);
 
-  --accent: #b45309;
-  --accent-hover: #92400e;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(180, 83, 9, 0.08);
-  --accent-border: rgba(180, 83, 9, 0.35);
+  --accent: #09090b;
+  --accent-hover: #27272a;
+  --accent-ink: #fafafa;
+  --accent-soft: rgba(9, 9, 11, 0.06);
+  --accent-border: rgba(9, 9, 11, 0.25);
 
   --ok: #15803d;
   --ok-text: #166534;
@@ -219,7 +220,12 @@ body::before {
 }
 
 ::selection {
-  background: rgba(245, 165, 36, 0.28);
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+}
+
+[data-theme='light'] ::selection {
+  background: rgba(9, 9, 11, 0.14);
   color: var(--text);
 }
 
@@ -1277,7 +1283,7 @@ kbd {
 }
 
 .btn-primary .spin {
-  border-color: rgba(0, 0, 0, 0.22);
+  border-color: rgba(128, 128, 128, 0.35);
   border-top-color: var(--accent-ink);
 }
 

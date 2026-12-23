@@ -47,12 +47,12 @@
   transition: transform var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 .ac-switch.on {
-  background: var(--ok);
-  border-color: var(--ok);
+  background: var(--text);
+  border-color: var(--text);
 }
 .ac-switch.on .ac-knob {
   transform: translateX(16px);
-  background: #ffffff;
+  background: var(--bg);
 }
 .ac-switch:disabled {
   opacity: 0.5;

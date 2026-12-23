@@ -282,7 +282,8 @@
   background: none;
   padding: 0;
   font: inherit;
-  color: var(--accent);
+  color: var(--text);
   text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }

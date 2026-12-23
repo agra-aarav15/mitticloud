@@ -73,7 +73,11 @@ export default function CodeEditor({ path, onClose }) {
             {path}
           </span>
           <span className="ce-head-actions">
-            <button className="btn btn-sm btn-primary" onClick={save} disabled={busy || !dirty || content === null}>
+            <button
+              className={'btn btn-sm ' + (dirty ? 'btn-primary' : 'btn-ghost')}
+              onClick={save}
+              disabled={busy || !dirty || content === null}
+            >
               {busy ? <span className="spin" aria-hidden="true" /> : null}
               {busy ? 'Saving…' : dirty ? 'Save' : 'Saved'}
             </button>

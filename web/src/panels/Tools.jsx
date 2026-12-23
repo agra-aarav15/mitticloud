@@ -130,7 +130,7 @@ export default function Tools({ sites }) {
           )}
         </div>
 
-        <div className="hs-btnrow">
+        <div className="tools-urls">
           {lan &&
             lan.urls.map((u) => (
               <button key={u} className="tools-url" onClick={() => copy(u + sitePath, 'LAN URL')}>

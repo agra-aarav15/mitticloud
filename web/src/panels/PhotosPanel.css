@@ -14,8 +14,8 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: var(--r-lg);
+  padding: 2px 0 14px;
+  border-bottom: 1px solid var(--line);
 }
 .ph-actions {
   display: flex;
@@ -116,8 +116,8 @@
   transform: none;
 }
 .ph-star.is-fav {
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.55);
+  color: #fafafa;
+  border-color: rgba(255, 255, 255, 0.6);
 }
 .ph-star.is-fav svg {
   fill: currentColor;
