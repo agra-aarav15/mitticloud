@@ -410,26 +410,28 @@ const esc = (s) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 
-// Tiny monochrome page shell — matches the dashboard: black, white, grey.
+// Tiny monochrome page shell — follows the dashboard tokens: near-black
+// canvas, off-white ink, quiet greys, hairline borders and soft radii.
 const PAGE_CSS = [
   '*{box-sizing:border-box}',
-  'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0a;color:#fafafa;',
+  'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0b;color:#fafafa;',
   "font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;padding:24px}",
   'main{width:100%;max-width:440px}',
-  'h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-0.02em}',
-  '.meta{margin:4px 0 0;color:#a3a3a3;font-size:13px}',
+  'h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.02em}',
+  '.meta{margin:4px 0 0;color:#a1a1aa;font-size:13px}',
   'ul{margin:18px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}',
-  'a{display:block;padding:11px 14px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;',
-  'color:#fafafa;text-decoration:none;font-size:14px;transition:border-color 0.15s,background 0.15s}',
-  'a:hover{border-color:rgba(255,255,255,0.3);background:rgba(255,255,255,0.04)}',
+  'a{display:block;padding:10px 14px;border:1px solid rgba(255,255,255,0.12);border-radius:8px;',
+  'color:#fafafa;text-decoration:none;font-size:13px;transition:border-color 0.16s,background 0.16s}',
+  'a:hover{border-color:rgba(255,255,255,0.26);background:#161619}',
   '.home{margin-top:18px;text-align:center}',
-  '.err{margin:0;font-size:56px;font-weight:700;letter-spacing:-0.03em}',
+  '.err{margin:0;font-size:48px;font-weight:600;letter-spacing:-0.04em;line-height:1.05}',
 ].join('');
 
 function page(title, bodyHtml) {
   return (
     '<!doctype html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<link rel="icon" href="data:,">' +
     '<title>' + esc(title) + '</title><style>' + PAGE_CSS + '</style></head>' +
     '<body><main>' + bodyHtml + '</main></body></html>'
   );
