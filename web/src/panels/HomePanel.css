@@ -1,7 +1,23 @@
 /* Home — one calm hero, the project list, quiet shortcuts, a status line. */
 
 .hm {
+  --scroll-p: 0;
+  --scroll-y: 0px;
   max-width: 1060px;
+}
+
+.hm-scroll-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 50;
+  background: var(--text);
+  transform-origin: left center;
+  transform: scaleX(var(--scroll-p));
+  pointer-events: none;
+  opacity: 0.55;
 }
 
 /* ----- Hero ------------------------------------------------------------- */
@@ -108,13 +124,51 @@
 /* ----- Steps panel ------------------------------------------------------ */
 .hero-side {
   animation: pageIn var(--t-slow) var(--ease) 220ms both;
+  transform: translate3d(0, calc(var(--scroll-p) * -18px), 0);
+  will-change: transform;
 }
 
 .steps-panel {
+  position: relative;
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);
   padding: 20px 20px 8px;
+}
+
+.steps-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.steps-idx {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.corner-mark {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+  border-color: var(--line-strong);
+  border-style: solid;
+}
+
+.corner-tl {
+  top: -1px;
+  left: -1px;
+  border-width: 1px 0 0 1px;
+  border-top-left-radius: var(--r-lg);
+}
+
+.corner-br {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 1px 1px 0;
+  border-bottom-right-radius: var(--r-lg);
 }
 
 .hsteps {
@@ -167,6 +221,7 @@
 /* ----- Projects --------------------------------------------------------- */
 .hm-section {
   padding-top: clamp(20px, 3vw, 32px);
+  transform: translate3d(0, calc((1 - min(1, var(--scroll-p) * 3)) * 8px), 0);
 }
 
 .proj-list {
@@ -460,16 +515,41 @@
   }
 
   .proj-row {
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: flex-start;
+    gap: 10px;
     padding: 14px;
+    position: relative;
+  }
+
+  .proj-dot {
+    position: absolute;
+    top: 20px;
+    left: 14px;
+  }
+
+  .proj-main {
+    width: 100%;
+    padding-left: 18px;
+  }
+
+  .proj-meta {
+    overflow-wrap: break-word;
   }
 
   .proj-actions {
-    margin-left: 22px;
+    margin-left: 18px;
   }
 
   .more-tile {
     padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-side,
+  .hm-section,
+  .hm-scroll-rail {
+    transform: none !important;
   }
 }

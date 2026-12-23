@@ -32,3 +32,41 @@ export function useCountUp(target, duration = 600) {
 
   return val
 }
+
+// Writes normalized scroll progress (--scroll-p: 0..1) and pixel offset
+// (--scroll-y) onto a container ref for subtle scroll-linked transforms.
+// Strictly static when prefers-reduced-motion is enabled.
+export function useScrollMotion(ref) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof window === 'undefined') return
+    const reduce =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce) {
+      el.style.setProperty('--scroll-p', '0')
+      el.style.setProperty('--scroll-y', '0px')
+      return
+    }
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      const y = Math.max(0, window.scrollY || 0)
+      const p = Math.min(1, y / max)
+      el.style.setProperty('--scroll-p', p.toFixed(4))
+      el.style.setProperty('--scroll-y', `${Math.min(y, 600).toFixed(1)}px`)
+    }
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [ref])
+}

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { SectionHead, EmptyState, SkeletonRows } from '../ui.jsx'
+import { useScrollMotion } from '../useMotion.js'
 import {
   fetchStatus,
   fetchApps,
@@ -41,6 +42,8 @@ export default function HomePanel({ onGoTo }) {
   const [sites, setSites] = useState(null)
   const [apps, setApps] = useState(null)
   const [, setTick] = useState(0)
+  const rootRef = useRef(null)
+  useScrollMotion(rootRef)
 
   useEffect(() => {
     const t = setInterval(() => setTick((x) => x + 1), 1000)
@@ -125,7 +128,8 @@ export default function HomePanel({ onGoTo }) {
   }
 
   return (
-    <div className="hm">
+    <div className="hm" ref={rootRef}>
+      <div className="hm-scroll-rail" aria-hidden="true" />
       {/* ----- Hero ------------------------------------------------------ */}
       <section className="hero">
         <div className="hero-copy">
@@ -169,7 +173,12 @@ export default function HomePanel({ onGoTo }) {
 
         <aside className="hero-side" aria-label="How it works">
           <div className="steps-panel">
-            <span className="mono-label">From folder to live link</span>
+            <span className="corner-mark corner-tl" aria-hidden="true" />
+            <span className="corner-mark corner-br" aria-hidden="true" />
+            <div className="steps-head">
+              <span className="mono-label">From folder to live link</span>
+              <span className="mono-label steps-idx">01—03</span>
+            </div>
             <ol className="hsteps">
               <li>
                 <span className="hstep-n">1</span>
@@ -258,7 +267,7 @@ export default function HomePanel({ onGoTo }) {
                     type="button"
                     onClick={() => onGoTo('host')}
                   >
-                    Details
+                    Manage
                   </button>
                 </div>
               </div>
