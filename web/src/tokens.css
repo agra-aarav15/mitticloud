@@ -1480,6 +1480,8 @@ kbd {
     margin-top: 36px;
     flex-direction: column;
     align-items: flex-start;
+    /* Clear the fixed bottom nav so the footer lines are not clipped. */
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
 
   .brandname {
