@@ -121,6 +121,29 @@
   animation: pageIn var(--t-slow) var(--ease) 280ms both;
 }
 
+/* Real figures from this device, monochrome. */
+.hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  animation: pageIn var(--t-slow) var(--ease) 260ms both;
+}
+.hero-facts li {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.hero-facts b {
+  color: var(--text-1);
+  font-weight: 600;
+  margin-right: 6px;
+}
+
 /* ----- Steps panel ------------------------------------------------------ */
 .hero-side {
   animation: pageIn var(--t-slow) var(--ease) 220ms both;

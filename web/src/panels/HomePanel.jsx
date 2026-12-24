@@ -166,6 +166,19 @@ export default function HomePanel({ onGoTo }) {
             </button>
           </div>
 
+          <ul className="hero-facts" aria-label="This device right now">
+            <li>
+              <b>{loading ? '—' : runningCount}</b> running now
+            </li>
+            <li>
+              <b>{loading ? '—' : projects.length}</b> {projects.length === 1 ? 'project' : 'projects'}
+            </li>
+            <li>
+              <b>{loading ? '—' : storage && storage.free != null ? humanizeBytes(storage.free) : '—'}</b> free
+              storage
+            </li>
+          </ul>
+
           <p className="hero-note">
             Free and open source. Works on an old Android phone, Termux, or a small VPS.
           </p>

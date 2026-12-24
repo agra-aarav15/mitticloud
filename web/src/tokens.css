@@ -1165,16 +1165,16 @@ kbd {
 /* ==========================================================================
    Skeletons & empty states
    ========================================================================== */
+/* Flat placeholder: no gradient sweep, the row fades instead. */
 .skeleton {
   border-radius: var(--r-sm);
-  background: linear-gradient(100deg, var(--skeleton-a) 30%, var(--skeleton-b) 50%, var(--skeleton-a) 70%);
-  background-size: 220% 100%;
-  animation: shimmer 1.5s linear infinite;
+  background: var(--skeleton-a);
+  animation: skeleton-fade 1.5s var(--ease-out, ease) infinite;
 }
 
-@keyframes shimmer {
-  from { background-position: 130% 0; }
-  to { background-position: -60% 0; }
+@keyframes skeleton-fade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 .empty {
