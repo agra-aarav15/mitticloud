@@ -90,6 +90,48 @@ test('deleting a site removes its deploy log; unknown sites answer 404', async (
   assert.equal(gone.status, 404);
 });
 
+test('a site file can be read and edited from the browser, and the edit is logged', async () => {
+  const created = await api('POST', '/api/sites', { name: 'editme' });
+  assert.equal(created.status, 201);
+
+  const put = await api('PUT', '/api/sites/editme/content', {
+    path: 'index.html',
+    content: '<h1>one</h1>',
+  });
+  assert.equal(put.status, 200);
+  assert.equal(put.json.existed, false);
+
+  const tree = await api('GET', '/api/sites/editme/tree');
+  assert.equal(tree.status, 200);
+  assert.deepEqual(tree.json.files.map((f) => f.path), ['index.html']);
+
+  const got = await api('GET', '/api/sites/editme/content?path=index.html');
+  assert.equal(got.status, 200);
+  assert.equal(got.json.content, '<h1>one</h1>');
+
+  const page = await api('GET', '/s/editme/');
+  assert.equal(page.status, 200);
+  assert.ok(page.raw.includes('<h1>one</h1>'));
+
+  const nested = await api('PUT', '/api/sites/editme/content', {
+    path: 'css/site.css',
+    content: 'body{color:#000}',
+  });
+  assert.equal(nested.status, 200);
+
+  const bad = await api('PUT', '/api/sites/editme/content', {
+    path: '../escape.txt',
+    content: 'x',
+  });
+  assert.equal(bad.status, 400);
+
+  const log = await api('GET', '/api/sites/editme/deploys');
+  assert.equal(log.json.deploys[0].summary, 'Created css/site.css');
+  assert.ok(log.json.deploys.some((d) => d.summary === 'Created index.html'));
+
+  await api('DELETE', '/api/sites/editme');
+});
+
 test('a missing browser page answers a monochrome HTML 404, while /api stays JSON', async () => {
   const page = await fetch(base + '/no-such-page', { headers: { Accept: 'text/html' } });
   assert.equal(page.status, 404);

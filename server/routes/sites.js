@@ -485,6 +485,164 @@ apiRouter.delete('/:name', async (req, res, next) => {
   }
 });
 
+// --- in-browser site editor: list, read and save text files ---
+// A person on a phone can open a hosted site, change its HTML/CSS/JS and
+// save it; the live link serves the change at once. Text only, 200 KB cap.
+
+const MAX_SITE_EDIT_BYTES = 200 * 1024;
+
+/** Heuristic binary sniff: NUL bytes or a control-char-heavy head = binary. */
+function looksBinary(buf) {
+  const head = buf.subarray(0, 8000);
+  if (head.includes(0)) return true;
+  let controls = 0;
+  for (const b of head) {
+    if (b < 9 || (b > 13 && b < 32)) controls++;
+  }
+  return head.length > 0 && controls / head.length > 0.06;
+}
+
+/** Site folder for :name, or answer 404 and return null. */
+function siteDirOr404(name, res) {
+  if (!isSiteName(name)) {
+    res.status(404).json({ error: 'Site not found: ' + name });
+    return null;
+  }
+  const dir = path.join(SITES_DIR, name);
+  if (!fs.existsSync(dir)) {
+    res.status(404).json({ error: 'Site not found: ' + name });
+    return null;
+  }
+  return dir;
+}
+
+/** Clean site-relative file path (no '..', no leading slash); null if bad. */
+function cleanSiteFilePath(raw) {
+  const rel = typeof raw === 'string' ? raw.trim().replace(/\\/g, '/') : '';
+  if (!rel || rel.startsWith('/')) return null;
+  if (rel.split('/').some((seg) => seg === '' || seg === '.' || seg === '..')) return null;
+  return rel;
+}
+
+// GET /:name/tree -> every file in the site (paths relative to the site root).
+apiRouter.get('/:name/tree', async (req, res, next) => {
+  try {
+    const name = req.params.name;
+    const siteDir = siteDirOr404(name, res);
+    if (!siteDir) return;
+    const files = [];
+    const walk = async (dir) => {
+      let dirents;
+      try {
+        dirents = await fsp.readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const ent of dirents) {
+        if (ent.isSymbolicLink()) continue;
+        const full = path.join(dir, ent.name);
+        if (ent.isDirectory()) {
+          await walk(full);
+        } else {
+          const st = await fsp.stat(full).catch(() => null);
+          if (st && st.isFile()) {
+            files.push({ path: toPosixRel(path.relative(siteDir, full)), bytes: st.size });
+          }
+        }
+      }
+    };
+    await walk(siteDir);
+    files.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+    res.json({ name, files });
+  } catch (err) {
+    next(err);
+  }
+});
+
+function toPosixRel(p) {
+  return String(p).replace(/\\/g, '/');
+}
+
+// GET /:name/content?path=<rel> -> one text file for the editor.
+apiRouter.get('/:name/content', async (req, res, next) => {
+  try {
+    const name = req.params.name;
+    const siteDir = siteDirOr404(name, res);
+    if (!siteDir) return;
+    const rel = cleanSiteFilePath(req.query.path);
+    if (!rel) {
+      return res.status(400).json({ error: 'path must be a relative file path, like index.html or css/site.css' });
+    }
+    let abs;
+    try {
+      abs = resolveSafe(rel, siteDir);
+    } catch {
+      return res.status(400).json({ error: 'path escapes the site folder' });
+    }
+    const st = await fsp.lstat(abs).catch(() => null);
+    if (!st) return res.status(404).json({ error: 'File not found: ' + rel });
+    if (!st.isFile()) return res.status(400).json({ error: 'Not a file: ' + rel });
+    if (st.size > MAX_SITE_EDIT_BYTES) {
+      return res.status(413).json({ error: 'Too large to open in the editor (over 200 KB)' });
+    }
+    const buf = await fsp.readFile(abs);
+    if (looksBinary(buf)) {
+      return res.status(415).json({ error: 'Binary file — the editor handles text only' });
+    }
+    res.json({ path: rel, bytes: st.size, content: buf.toString('utf8') });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /:name/content { path, content } -> save one text file, live at once.
+apiRouter.put('/:name/content', express.json({ limit: '1mb' }), async (req, res, next) => {
+  try {
+    const name = req.params.name;
+    const siteDir = siteDirOr404(name, res);
+    if (!siteDir) return;
+    const rel = cleanSiteFilePath(req.body?.path);
+    if (!rel) {
+      return res.status(400).json({ error: 'path must be a relative file path, like index.html or css/site.css' });
+    }
+    const content = typeof req.body?.content === 'string' ? req.body.content : null;
+    if (content === null) return res.status(400).json({ error: 'Missing "content" in request body' });
+    const buf = Buffer.from(content, 'utf8');
+    if (buf.length > MAX_SITE_EDIT_BYTES) {
+      return res.status(413).json({ error: 'File too large to save from the editor (max 200 KB)' });
+    }
+    if (looksBinary(buf)) {
+      return res.status(415).json({ error: 'That content looks binary — the editor saves text only' });
+    }
+    let abs;
+    try {
+      abs = resolveSafe(rel, siteDir);
+    } catch {
+      return res.status(400).json({ error: 'path escapes the site folder' });
+    }
+    const before = await fsp.lstat(abs).catch(() => null);
+    if (before && before.isDirectory()) {
+      return res.status(400).json({ error: 'That path is a folder, not a file' });
+    }
+    const existed = Boolean(before);
+    await fsp.mkdir(path.dirname(abs), { recursive: true });
+    const tmp = abs + '.mitti-edit-tmp';
+    await fsp.writeFile(tmp, buf);
+    await fsp.rename(tmp, abs);
+    recordDeploy(name, {
+      action: existed ? 'edit' : 'create',
+      status: 'ok',
+      summary: (existed ? 'Edited ' : 'Created ') + rel,
+      files: 1,
+      bytes: buf.length,
+      detail: [rel],
+    });
+    res.json({ ok: true, path: rel, bytes: buf.length, existed });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- public serving: GET /s (index) and GET /s/:name(/...) ---
 
 const CONTENT_TYPES = {

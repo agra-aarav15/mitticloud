@@ -22,6 +22,7 @@ import {
 } from '../api.js'
 import { buildStarterSiteFiles, pickStarterSiteName } from '../starterSite.js'
 import CodeEditor from './CodeEditor.jsx'
+import SiteEditor from './SiteEditor.jsx'
 import CfPublish from './CfPublish.jsx'
 import Tools from './Tools.jsx'
 import './HostPanel.css'
@@ -183,6 +184,7 @@ export default function HostPanel() {
   const [openDeploy, setOpenDeploy] = useState(null)
   const [deploys, setDeploys] = useState([])
   const [editorFile, setEditorFile] = useState(null)
+  const [siteEditor, setSiteEditor] = useState(null)
   const [restartHint, setRestartHint] = useState(null)
 
   const mountedRef = useRef(true)
@@ -1095,6 +1097,13 @@ export default function HostPanel() {
                 </div>
                 <div className="hs-btnrow">
                   <button
+                    className="btn btn-sm btn-primary"
+                    onClick={() => setSiteEditor(site.name)}
+                    title={'Edit the HTML, CSS and JS of ' + site.name}
+                  >
+                    <Icon name="code" size={13} /> Edit code
+                  </button>
+                  <button
                     className="btn btn-sm"
                     onClick={() => {
                       setOpenDeploy(openDeploy === site.name ? null : site.name)
@@ -1313,6 +1322,22 @@ export default function HostPanel() {
       </section>
 
       <Tools sites={sites === null ? [] : sites} />
+
+      {siteEditor && (
+        <SiteEditor
+          site={siteEditor}
+          onClose={(saved) => {
+            const changed = siteEditor
+            setSiteEditor(null)
+            if (saved) {
+              setOpenDeploy(changed)
+              setDeploys([])
+            }
+            load(true)
+            loadHealth()
+          }}
+        />
+      )}
 
       {editorFile && (
         <CodeEditor

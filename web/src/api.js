@@ -26,6 +26,21 @@ export const fetchPhotos = () => fetch('/api/photos').then(j).then((d) => d.phot
 export const fetchSiteDeploys = (name) =>
   fetch('/api/sites/' + encodeURIComponent(name) + '/deploys').then(j).then((d) => d.deploys || [])
 
+export const fetchSiteTree = (name) =>
+  fetch('/api/sites/' + encodeURIComponent(name) + '/tree').then(j).then((d) => d.files || [])
+
+export const fetchSiteFile = (name, path) =>
+  fetch(
+    '/api/sites/' + encodeURIComponent(name) + '/content?path=' + encodeURIComponent(path)
+  ).then(j)
+
+export const saveSiteFile = (name, path, content) =>
+  fetch('/api/sites/' + encodeURIComponent(name) + '/content', {
+    method: 'PUT',
+    headers: tokenHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ path, content })
+  }).then(j)
+
 export const uploadSiteFiles = (name, files) =>
   fetch('/api/sites/' + encodeURIComponent(name) + '/files', {
     method: 'POST',

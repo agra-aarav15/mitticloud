@@ -52,9 +52,14 @@ to the public internet without a tunnel or a firewall in front of it.
   ZIP, or click **Create sample site**. Static files are served at once at
   `http://localhost:7333/s/<name>/` (`index.html` is the default page; a folder
   with several HTML pages and no `index.html` shows a plain list of them).
+- **Edit the site in your browser (phone-first).** Every site card has an
+  **Edit code** button. It opens a file sidebar and a text editor for the site's
+  HTML, CSS and JS, with **New file** for extra pages. **Save** writes the file
+  and the live link serves it at once. Text only, 200 KB per file; paths cannot
+  leave the site folder.
 - **Deploy log.** Every site card has a **Deploy log** button. It lists each
-  create, upload and ZIP deploy with time, file count, size and file names.
-  Failed uploads show `Failed` with the reason.
+  create, upload, ZIP deploy and browser edit with time, file count, size and
+  file names. Failed uploads show `Failed` with the reason.
 - **Error pages.** A missing path under a site shows a black-and-white 404 page.
   Any other missing browser path shows a MittiCloud 404 page with links home and
   to `/s`. Unknown `/api/...` routes still return JSON `{"error":"Not found"}`.
@@ -74,9 +79,9 @@ to the public internet without a tunnel or a firewall in front of it.
   folder upload for bigger sites.
 - The Android APK, Termux install and VPS installer were not tested on this laptop.
 
-Proof screenshots from the last run are in `docs/proof-final/` (landing,
-Projects dashboard, creation flow, live site, deploy log, 404 pages at 1440 and
-390) and `docs/proof/final-*.png`.
+Proof screenshots from the last run are in `docs/proof/final-*.png` (landing,
+Projects dashboard, creation flow, live site, site editor before and after save,
+deploy log, 404 pages at 1440x900 and 390x844) and `docs/proof-final/`.
 
 ---
 
