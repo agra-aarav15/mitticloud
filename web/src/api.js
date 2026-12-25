@@ -34,17 +34,39 @@ export const fetchSiteFile = (name, path) =>
     '/api/sites/' + encodeURIComponent(name) + '/content?path=' + encodeURIComponent(path)
   ).then(j)
 
-export const saveSiteFile = (name, path, content) =>
+// Hosted-site writes need the site write token. The server gives that token
+// only to this computer (loopback), so the editor keeps working here while a
+// visitor on the LAN can read sites but not change them.
+let siteTokenPromise = null
+export function siteWriteToken() {
+  if (!siteTokenPromise) {
+    siteTokenPromise = fetch('/api/sites/write-token')
+      .then(j)
+      .then((d) => d.token || '')
+      .catch((err) => {
+        siteTokenPromise = null
+        throw err
+      })
+  }
+  return siteTokenPromise
+}
+
+export async function siteWriteHeaders(extra = {}) {
+  const token = await siteWriteToken()
+  return { ...extra, 'x-mitti-site-token': token }
+}
+
+export const saveSiteFile = async (name, path, content) =>
   fetch('/api/sites/' + encodeURIComponent(name) + '/content', {
     method: 'PUT',
-    headers: tokenHeaders({ 'Content-Type': 'application/json' }),
+    headers: await siteWriteHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ path, content })
   }).then(j)
 
-export const uploadSiteFiles = (name, files) =>
+export const uploadSiteFiles = async (name, files) =>
   fetch('/api/sites/' + encodeURIComponent(name) + '/files', {
     method: 'POST',
-    headers: tokenHeaders({ 'Content-Type': 'application/json' }),
+    headers: await siteWriteHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ files })
   }).then(j)
 

@@ -26,6 +26,7 @@ import mcpRouter from './routes/mcp.js';
 import { mountApps } from './routes/apps.js';
 import { initApps as bootApps, stopAllApps } from './lib/apprunner.js';
 import { isLocked } from './lib/auth.js';
+import { ensureSiteWriteToken } from './lib/siteAuth.js';
 import { initBackup, runBackupNow } from './lib/backup.js';
 import {
   DATA_DIR,
@@ -34,15 +35,25 @@ import {
   PHOTOS_DIR,
   FILES_DIR,
 } from './lib/paths.js';
-import { getLanIPs } from './lib/net.js';
+import { getLanIPs, resolveBindHost, isLanBind } from './lib/net.js';
 import { warmBattery } from './lib/battery.js';
 import { set as storeSet } from './lib/store.js';
 
 const PORT = Number.parseInt(process.env.PORT || '', 10) || 7333;
+// Local by default: only this computer can reach the server. Set MITTI_LAN=1
+// (or MITTI_HOST) on purpose to open it to the phone / LAN.
+const HOST = resolveBindHost(process.env);
 
 // Runtime dirs (vault + data) are created on boot and never committed.
 for (const dir of [DATA_DIR, VAULT_DIR, PHOTOS_DIR, FILES_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
+}
+
+// Make sure a site write token exists locally (data/ is git-ignored).
+try {
+  ensureSiteWriteToken();
+} catch (err) {
+  console.error('[mitticloud] could not prepare the site write token:', err.message);
 }
 
 const app = express();
@@ -188,10 +199,16 @@ function mittiVersion() {
 }
 
 if (IS_MAIN) {
-  const server = app.listen(PORT, () => {
-    console.log(`MittiCloud v${mittiVersion()} running at http://localhost:${PORT}`);
-    for (const { iface, address } of getLanIPs()) {
-      console.log(`  also on http://${address}:${PORT} (${iface})`);
+  const server = app.listen(PORT, HOST, () => {
+    const shown = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST;
+    console.log(`MittiCloud v${mittiVersion()} running at http://${shown}:${PORT} (bound to ${HOST})`);
+    if (isLanBind(HOST)) {
+      console.log('  LAN access is open (MITTI_LAN / MITTI_HOST set). Site writes still need the token.');
+      for (const { iface, address } of getLanIPs()) {
+        console.log(`  also on http://${address}:${PORT} (${iface})`);
+      }
+    } else {
+      console.log('  This computer only. Set MITTI_LAN=1 to open it to the LAN on purpose.');
     }
     try {
       storeSet('lastStartedAt', new Date().toISOString());

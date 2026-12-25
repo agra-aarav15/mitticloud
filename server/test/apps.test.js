@@ -67,10 +67,13 @@ after(async () => {
 
 // --- helpers ---
 
+const { getSiteWriteToken } = await import('../lib/siteAuth.js');
+const SITE_TOKEN = getSiteWriteToken();
+
 async function api(method, url, body) {
-  const opts = { method };
+  const opts = { method, headers: { 'x-mitti-site-token': SITE_TOKEN } };
   if (body !== undefined) {
-    opts.headers = { 'Content-Type': 'application/json' };
+    opts.headers = { ...opts.headers, 'Content-Type': 'application/json' };
     opts.body = JSON.stringify(body);
   }
   const res = await fetch(base + url, opts);

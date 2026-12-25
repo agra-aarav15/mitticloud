@@ -11,6 +11,7 @@ import {
   createApp,
   uploadAppZip,
   uploadSiteFiles,
+  siteWriteHeaders,
   fetchSiteDeploys,
   deployApp,
   appAction,
@@ -41,18 +42,19 @@ async function j(res) {
 
 const fetchSites = () => fetch('/api/sites').then(j).then((d) => d.sites || [])
 
-const createSite = (name) =>
+const createSite = async (name) =>
   fetch('/api/sites', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await siteWriteHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ name })
   }).then(j)
 
-const uploadSiteZip = (name, file) => {
+const uploadSiteZip = async (name, file) => {
   const fd = new FormData()
   fd.append('zip', file)
   return fetch('/api/sites/' + encodeURIComponent(name) + '/zip', {
     method: 'POST',
+    headers: await siteWriteHeaders(),
     body: fd
   }).then(j)
 }
@@ -74,10 +76,11 @@ async function uploadFolderMultipart(url, files, relOf, onProgress) {
   }
   if (cur.length > 0) batches.push(cur)
   let done = 0
+  const writeHeaders = url.startsWith('/api/sites/') ? await siteWriteHeaders() : undefined
   for (const batch of batches) {
     const fd = new FormData()
     for (const f of batch) fd.append(relOf(f), f, f.name)
-    await j(await fetch(url, { method: 'POST', body: fd }))
+    await j(await fetch(url, { method: 'POST', headers: writeHeaders, body: fd }))
     done += batch.length
     if (onProgress) onProgress(done, files.length)
   }
@@ -86,8 +89,11 @@ async function uploadFolderMultipart(url, files, relOf, onProgress) {
 
 const nativeHost = () => (window.MittiCloud && window.MittiCloud.pickFolder ? window.MittiCloud : null)
 
-const deleteSite = (name) =>
-  fetch('/api/sites/' + encodeURIComponent(name), { method: 'DELETE' }).then(j)
+const deleteSite = async (name) =>
+  fetch('/api/sites/' + encodeURIComponent(name), {
+    method: 'DELETE',
+    headers: await siteWriteHeaders()
+  }).then(j)
 
 function relPath(f) {
   const p = String(f.webkitRelativePath || f.name).replace(/\\/g, '/')

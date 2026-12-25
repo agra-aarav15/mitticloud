@@ -28,6 +28,11 @@ import badgeRouter from './badge.js';
 import { countHit } from '../lib/badgestats.js';
 import { DATA_DIR, resolveSafe, PathError } from '../lib/paths.js';
 import { zipRead } from '../lib/zip.js';
+import {
+  getSiteWriteToken,
+  isLoopbackRequest,
+  requireSiteWriteToken,
+} from '../lib/siteAuth.js';
 
 const SITES_DIR = path.join(DATA_DIR, 'sites');
 const SITES_FILE = path.join(DATA_DIR, 'sites.json');
@@ -86,6 +91,26 @@ async function moveIntoPlace(tmpPath, destAbs) {
 
 const apiRouter = Router();
 const serveRouter = Router();
+
+// --- site write protection ---
+// Reading hosted sites stays open (same trust level as /photos). Every route
+// below that CHANGES data (create, files, upload, zip, editor save, delete)
+// needs the site write token. The token itself is handed to the browser only
+// on loopback, so the editor keeps working for the owner on this computer.
+apiRouter.get('/write-token', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!isLoopbackRequest(req)) {
+    return res.status(403).json({
+      error: 'The site write token is only given to this computer, not to other devices on the network.',
+    });
+  }
+  res.json({ token: getSiteWriteToken() });
+});
+
+apiRouter.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  return requireSiteWriteToken(req, res, next);
+});
 
 // --- registry: data/sites.json, temp file + rename (never half-written) ---
 

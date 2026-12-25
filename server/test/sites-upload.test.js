@@ -17,6 +17,8 @@ process.env.MITTICLOUD_DATA_DIR = path.join(TMP_ROOT, 'data');
 
 const { DATA_DIR } = await import('../lib/paths.js');
 const { app } = await import('../index.js');
+const { getSiteWriteToken } = await import('../lib/siteAuth.js');
+const SITE_TOKEN = getSiteWriteToken();
 const { APPS_DIR } = await import('../lib/apprunner.js');
 
 const SITES_DIR = path.join(DATA_DIR, 'sites');
@@ -40,12 +42,12 @@ after(() => new Promise((resolve) => server.close(resolve)));
 after(() => fs.rmSync(TMP_ROOT, { recursive: true, force: true }));
 
 async function api(method, url, body) {
-  const opts = { method };
+  const opts = { method, headers: { 'x-mitti-site-token': SITE_TOKEN } };
   if (body !== undefined) {
     if (body instanceof FormData) {
       opts.body = body;
     } else {
-      opts.headers = { 'Content-Type': 'application/json' };
+      opts.headers = { ...(opts.headers || {}), 'Content-Type': 'application/json' };
       opts.body = JSON.stringify(body);
     }
   }
