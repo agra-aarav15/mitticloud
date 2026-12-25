@@ -565,6 +565,67 @@
   height: 14px;
 }
 
+/* Site deploy log */
+.deploy-log {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.deploy-empty {
+  padding: 12px 0;
+  font-size: 12.5px;
+}
+.deploy-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.deploy-row:last-child {
+  border-bottom: 0;
+}
+.deploy-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex: none;
+}
+.deploy-dot.is-failed {
+  background: var(--danger);
+}
+.deploy-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.deploy-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.deploy-files {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.deploy-time {
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+  flex: none;
+}
+
 @media (max-width: 760px) {
   .hs-live {
     flex-direction: column;

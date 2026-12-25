@@ -23,6 +23,9 @@ export const fetchStatus = () => fetch('/api/status').then(j)
 export const fetchLockStatus = () => fetch('/api/lock-status').then(j)
 export const fetchPhotos = () => fetch('/api/photos').then(j).then((d) => d.photos)
 
+export const fetchSiteDeploys = (name) =>
+  fetch('/api/sites/' + encodeURIComponent(name) + '/deploys').then(j).then((d) => d.deploys || [])
+
 export const uploadSiteFiles = (name, files) =>
   fetch('/api/sites/' + encodeURIComponent(name) + '/files', {
     method: 'POST',

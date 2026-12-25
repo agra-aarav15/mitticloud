@@ -31,6 +31,8 @@ import { zipRead } from '../lib/zip.js';
 
 const SITES_DIR = path.join(DATA_DIR, 'sites');
 const SITES_FILE = path.join(DATA_DIR, 'sites.json');
+const DEPLOYS_FILE = path.join(DATA_DIR, 'site-deploys.json');
+const DEPLOY_CAP = 50; // newest entries kept per site
 
 const SITE_NAME_RE = /^[a-z0-9-]{1,32}$/;
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // per uploaded file (decoded)
@@ -112,6 +114,40 @@ function saveRegistry(entries) {
 
 const isSiteName = (name) => typeof name === 'string' && SITE_NAME_RE.test(name);
 
+// --- deploy log: data/site-deploys.json, { [siteName]: [entry, ...] } ---
+
+/** Read every site's deploy log. Missing/corrupt file -> {}. */
+function loadDeploys() {
+  try {
+    const data = JSON.parse(fs.readFileSync(DEPLOYS_FILE, 'utf8'));
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Atomically replace the deploy log file. */
+function saveDeploys(all) {
+  ensureSitesDir();
+  const tmp = DEPLOYS_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(all, null, 2) + '\n');
+  fs.renameSync(tmp, DEPLOYS_FILE);
+}
+
+/** Prepend one entry to a site's log (newest first), capped at DEPLOY_CAP. */
+function recordDeploy(name, entry) {
+  if (!isSiteName(name)) return;
+  const all = loadDeploys();
+  const list = Array.isArray(all[name]) ? all[name] : [];
+  list.unshift({ at: new Date().toISOString(), ...entry });
+  all[name] = list.slice(0, DEPLOY_CAP);
+  try {
+    saveDeploys(all);
+  } catch {
+    // a log write must never fail a deploy
+  }
+}
+
 /** Count files + bytes of one site folder (symlinks skipped, missing -> 0). */
 async function statSite(name) {
   let fileCount = 0;
@@ -180,6 +216,7 @@ apiRouter.post('/', express.json(), async (req, res, next) => {
     await fsp.mkdir(path.join(SITES_DIR, name));
     const site = { name, createdAt: new Date().toISOString() };
     saveRegistry([...registry, site]);
+    recordDeploy(name, { action: 'create', status: 'ok', summary: 'Site created', files: 0, bytes: 0 });
     res.status(201).json({ site: { ...site, fileCount: 0, bytes: 0, url: '/s/' + name } });
   } catch (err) {
     next(err);
@@ -224,12 +261,20 @@ apiRouter.post('/:name/files', express.json({ limit: MAX_UPLOAD_BODY }), async (
         return res.status(413).json({ error: 'Upload too large (max 25 MB per request)' });
       }
       const abs = resolveSafe(rel, siteDir); // throws PathError on escape
-      staged.push({ abs, data });
+      staged.push({ abs, data, rel });
     }
     for (const { abs, data } of staged) {
       await fsp.mkdir(path.dirname(abs), { recursive: true });
       await fsp.writeFile(abs, data);
     }
+    recordDeploy(name, {
+      action: 'deploy',
+      status: 'ok',
+      summary: 'Uploaded ' + staged.length + (staged.length === 1 ? ' file' : ' files'),
+      files: staged.length,
+      bytes: totalBytes,
+      detail: staged.map((s) => s.rel),
+    });
     res.json({ written: staged.length, site: name });
   } catch (err) {
     next(err);
@@ -240,14 +285,15 @@ apiRouter.post('/:name/files', express.json({ limit: MAX_UPLOAD_BODY }), async (
 // Validates every path before writing any file, and always clears temp files.
 apiRouter.post('/:name/upload', uploadMany.any(), async (req, res, next) => {
   const files = Array.isArray(req.files) ? req.files : [];
+  const name = req.params.name;
   try {
-    const name = req.params.name;
     if (!isSiteName(name)) return res.status(404).json({ error: 'Site not found: ' + name });
     const siteDir = path.join(SITES_DIR, name);
     if (!fs.existsSync(siteDir)) return res.status(404).json({ error: 'Site not found: ' + name });
     if (files.length === 0) {
       return res.status(400).json({ error: 'Send files as multipart parts whose field name is the target path' });
     }
+    const totalBytes = files.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
     const staged = files.map((f) => ({ rel: sanitizeRel(f.fieldname), tmp: f.path }));
     for (const s of staged) resolveSafe(s.rel, siteDir); // containment, before any write
     for (const s of staged) {
@@ -256,8 +302,21 @@ apiRouter.post('/:name/upload', uploadMany.any(), async (req, res, next) => {
       await moveIntoPlace(s.tmp, abs);
       s.tmp = null;
     }
+    recordDeploy(name, {
+      action: 'deploy',
+      status: 'ok',
+      summary: 'Uploaded ' + staged.length + (staged.length === 1 ? ' file' : ' files'),
+      files: staged.length,
+      bytes: totalBytes,
+      detail: staged.map((s) => s.rel),
+    });
     res.json({ ok: true, written: staged.length, site: name });
   } catch (err) {
+    recordDeploy(name, {
+      action: 'deploy',
+      status: 'failed',
+      summary: err.message || 'Upload failed',
+    });
     next(err);
   } finally {
     for (const f of files) {
@@ -295,6 +354,11 @@ apiRouter.post('/:name/zip', uploadZip.single('zip'), async (req, res, next) => 
     try {
       entries = zipRead(req.file.buffer); // zip-bomb cap lives in zipRead
     } catch (err) {
+      recordDeploy(name, {
+        action: 'deploy',
+        status: 'failed',
+        summary: 'Not a readable ZIP file: ' + err.message,
+      });
       return res.status(400).json({ error: 'Not a readable ZIP file: ' + err.message });
     }
 
@@ -302,11 +366,21 @@ apiRouter.post('/:name/zip', uploadZip.single('zip'), async (req, res, next) => 
     for (const e of entries) {
       const rel = e.path.trim().replace(/\\/g, '/');
       if (!rel || rel.startsWith('/') || rel.split('/').some((seg) => seg === '..')) {
+        recordDeploy(name, {
+          action: 'deploy',
+          status: 'failed',
+          summary: 'Unsafe path in ZIP: ' + e.path,
+        });
         return res.status(400).json({ error: 'Unsafe path in ZIP: ' + e.path });
       }
       planned.push({ rel, data: e.data });
     }
     if (planned.length === 0) {
+      recordDeploy(name, {
+        action: 'deploy',
+        status: 'failed',
+        summary: 'The archive holds no files',
+      });
       return res.status(400).json({ error: 'The archive holds no files' });
     }
 
@@ -349,7 +423,37 @@ apiRouter.post('/:name/zip', uploadZip.single('zip'), async (req, res, next) => 
     await fsp.rename(stageDir, siteDir);
     await fsp.rm(oldDir, { recursive: true, force: true });
 
+    recordDeploy(name, {
+      action: 'deploy',
+      status: 'ok',
+      summary: 'Deployed ZIP with ' + planned.length + (planned.length === 1 ? ' file' : ' files'),
+      files: planned.length,
+      bytes: planned.reduce((sum, p) => sum + p.data.length, 0),
+      detail: planned.map((p) => p.rel),
+      ...(unwrapped ? { note: 'Unwrapped top folder "' + unwrapped + '"' } : {}),
+    });
     res.json({ ok: true, site: name, files: planned.length, unwrapped });
+  } catch (err) {
+    recordDeploy(req.params.name, {
+      action: 'deploy',
+      status: 'failed',
+      summary: err.message || 'ZIP deploy failed',
+    });
+    next(err);
+  }
+});
+
+// GET /:name/deploys -> newest-first deploy log for one site.
+apiRouter.get('/:name/deploys', (req, res, next) => {
+  try {
+    const name = req.params.name;
+    if (!isSiteName(name)) return res.status(404).json({ error: 'Site not found: ' + name });
+    const known = loadRegistry().some((s) => s.name === name);
+    if (!known && !fs.existsSync(path.join(SITES_DIR, name))) {
+      return res.status(404).json({ error: 'Site not found: ' + name });
+    }
+    const deploys = loadDeploys()[name];
+    res.json({ name, deploys: Array.isArray(deploys) ? deploys : [] });
   } catch (err) {
     next(err);
   }
@@ -366,6 +470,15 @@ apiRouter.delete('/:name', async (req, res, next) => {
     if (!known && !dirExists) return res.status(404).json({ error: 'Site not found: ' + name });
     if (dirExists) await fsp.rm(dir, { recursive: true, force: true });
     saveRegistry(registry.filter((s) => s.name !== name));
+    const deploys = loadDeploys();
+    if (deploys[name]) {
+      delete deploys[name];
+      try {
+        saveDeploys(deploys);
+      } catch {
+        // log cleanup is best effort
+      }
+    }
     res.json({ ok: true });
   } catch (err) {
     next(err);

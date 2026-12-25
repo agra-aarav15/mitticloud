@@ -180,7 +180,8 @@ export default function HomePanel({ onGoTo }) {
           </ul>
 
           <p className="hero-note">
-            Free and open source. Works on an old Android phone, Termux, or a small VPS.
+            Free and open source. No sign-in — it runs on this device and your local network,
+            on an old Android phone, Termux, or a small VPS.
           </p>
         </div>
 

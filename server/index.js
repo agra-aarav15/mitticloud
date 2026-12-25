@@ -104,8 +104,54 @@ app.use('/photos', express.static(PHOTOS_DIR, { maxAge: '1h' }));
 app.use(express.static(PUBLIC_DIR));
 
 // --- 404s ---
+// API misses stay JSON. A browser asking for a missing page gets a plain
+// monochrome error page with the way back home, not a raw JSON blob.
+const NOT_FOUND_CSS = [
+  '*{box-sizing:border-box}',
+  'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0b;color:#fafafa;',
+  "font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;padding:24px}",
+  'main{width:100%;max-width:440px}',
+  '.err{margin:0;font-size:48px;font-weight:600;letter-spacing:-0.04em;line-height:1.05}',
+  'h1{margin:14px 0 0;font-size:16px;font-weight:600;letter-spacing:-0.02em}',
+  '.meta{margin:4px 0 0;color:#a1a1aa;font-size:13px}',
+  'ul{margin:18px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}',
+  'a{display:block;padding:10px 14px;border:1px solid rgba(255,255,255,0.12);border-radius:8px;',
+  'color:#fafafa;text-decoration:none;font-size:13px;transition:border-color 0.16s,background 0.16s}',
+  'a:hover{border-color:rgba(255,255,255,0.26);background:#161619}',
+].join('');
+
+function notFoundPage(urlPath) {
+  const esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    );
+  return (
+    '<!doctype html><html><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<link rel="icon" href="data:,"><title>Not found — MittiCloud</title>' +
+    '<style>' + NOT_FOUND_CSS + '</style></head><body><main>' +
+    '<p class="err">404</p>' +
+    '<h1>This page is not here.</h1>' +
+    '<p class="meta">No MittiCloud page lives at <code>' + esc(urlPath || '/') + '</code>.</p>' +
+    '<ul><li><a href="/">Open MittiCloud</a></li>' +
+    '<li><a href="/s">See all hosted sites</a></li></ul>' +
+    '</main></body></html>'
+  );
+}
+
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
-app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+app.use((req, res) => {
+  if (req.method === 'GET' && req.accepts('html')) {
+    let shown = req.path || '/';
+    try {
+      shown = decodeURIComponent(shown);
+    } catch {
+      // keep the raw path
+    }
+    return res.status(404).type('html').send(notFoundPage(shown));
+  }
+  res.status(404).json({ error: 'Not found' });
+});
 
 // --- error handler ---
 // eslint-disable-next-line no-unused-vars

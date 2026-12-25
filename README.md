@@ -13,7 +13,7 @@ small VPS. No subscriptions. No paid server. Your files stay where you put them.
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
 ![Node](https://img.shields.io/badge/Node-%3E%3D_20-339933)
 ![APK](https://img.shields.io/badge/Android-APK-3DDC84)
-![Release](https://img.shields.io/badge/release-v0.20.1-orange)
+![Release](https://img.shields.io/badge/release-v0.20.2-orange)
 ![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 </div>
@@ -27,6 +27,56 @@ small VPS. No subscriptions. No paid server. Your files stay where you put them.
 - **Real SSH door** — shell access for plain SSH clients; SFTP is read-only.
 - **24/7 mode** — runs on an old Android phone with battery and Wi-Fi locks, or on a small VPS.
 - **Cloud Mode** — reach a phone behind NAT through a Cloudflare quick tunnel.
+
+---
+
+## Run it on this computer
+
+```bash
+cd F:\Projects\mitticloud
+npm install
+npm start
+# open http://localhost:7333
+```
+
+If port 7333 is busy, pick another port: `PORT=7335 npm start` in Git Bash/Linux/macOS
+(PowerShell: `$env:PORT=7335; npm start`).
+
+There is **no sign-in or account**. MittiCloud is a local app: it is open to anyone
+who can reach this computer on localhost or your local network. Do not expose it
+to the public internet without a tunnel or a firewall in front of it.
+
+### What really works today (v0.20.2)
+
+- **Upload a site and get a live link.** In **Projects**, choose a folder, upload a
+  ZIP, or click **Create sample site**. Static files are served at once at
+  `http://localhost:7333/s/<name>/` (`index.html` is the default page; a folder
+  with several HTML pages and no `index.html` shows a plain list of them).
+- **Deploy log.** Every site card has a **Deploy log** button. It lists each
+  create, upload and ZIP deploy with time, file count, size and file names.
+  Failed uploads show `Failed` with the reason.
+- **Error pages.** A missing path under a site shows a black-and-white 404 page.
+  Any other missing browser path shows a MittiCloud 404 page with links home and
+  to `/s`. Unknown `/api/...` routes still return JSON `{"error":"Not found"}`.
+- **Folder uploads** (streamed, many files, up to 200 MB each) and **ZIP uploads**
+  (up to 25 MB; a single top folder is unwrapped automatically).
+- **Live backend apps** (Node or a custom start command) with start, stop,
+  restart, code editor, env, run command, logs and export.
+- **Photos, Files, Remote (SSH), Status and Guides** panels as described below.
+
+### What is still missing or limited
+
+- **No accounts or sign-in.** Everyone on the same network sees the same dashboard.
+  Only the SSH door uses a password.
+- **Public link and Cloudflare Pages** need a real `cloudflared` install or a
+  Cloudflare API token. Without them the page says what failed; nothing is faked.
+- **ZIP** uploads are capped at 25 MB (base64 uploads at 2 MB per file). Use a
+  folder upload for bigger sites.
+- The Android APK, Termux install and VPS installer were not tested on this laptop.
+
+Proof screenshots from the last run are in `docs/proof-final/` (landing,
+Projects dashboard, creation flow, live site, deploy log, 404 pages at 1440 and
+390) and `docs/proof/final-*.png`.
 
 ---
 
@@ -81,7 +131,7 @@ Full walkthrough with battery settings: [docs/PHONE-SETUP.md](docs/PHONE-SETUP.m
 - **A dead ternary in HostPanel.** `sites === null ? null : sites` and its `apps` twin returned the same value on both arms; they are plain aliases now. No behaviour changes.
 
 - No colour, token, motion or layout changes. `npm test` is 224 tests / 220 pass / 4 skipped, and `vite build` exits 0.
-## What you get in v0.20.1
+## What you get in v0.20.0 (Next.js on the phone)
 
 - **Next.js finally builds on the phone.** The chain was deep, and every layer was proven on the device rather than guessed: the phone's Node is built **without ICU**, so Next.js's bundled packages could not even PARSE (their p{...} regex literals die at compile time). The shim that already saved ZCode now covers **every** code path — module source, runtime RegExp, Function/vm code strings, and the "source-as-text" files Next's edge-runtime evaluates — plus **212 Unicode property classes** (every alias webpack/the edge-runtime spell, like Uppercase_Letter), loose-case lookup, and BOTH TextDecoders (Node's no-ICU build throws on { fatal: true } — the wasm SWC glue hits exactly that). Hosted-app runs of .bin commands execute the tool's own JS on the phone's node instead of the wrapper Android refuses to exec. jest-worker compile children are rerouted onto worker threads like the agent bundle (same arm64 main-thread fault). The build itself is still heavyweight — a real Next app wants roughly 1.5 GB free and a few minutes.
 

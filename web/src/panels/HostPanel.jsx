@@ -11,6 +11,7 @@ import {
   createApp,
   uploadAppZip,
   uploadSiteFiles,
+  fetchSiteDeploys,
   deployApp,
   appAction,
   fetchAppLogs,
@@ -179,6 +180,8 @@ export default function HostPanel() {
   const [previewSite, setPreviewSite] = useState(null)
   const [openLogs, setOpenLogs] = useState(null)
   const [logs, setLogs] = useState([])
+  const [openDeploy, setOpenDeploy] = useState(null)
+  const [deploys, setDeploys] = useState([])
   const [editorFile, setEditorFile] = useState(null)
   const [restartHint, setRestartHint] = useState(null)
 
@@ -257,6 +260,24 @@ export default function HostPanel() {
       clearTimeout(confirmTimerRef.current)
     }
   }, [load, loadHealth])
+
+  useEffect(() => {
+    if (!openDeploy) return
+    let alive = true
+    setDeploys([])
+    fetchSiteDeploys(openDeploy)
+      .then((d) => alive && setDeploys(d))
+      .catch(() => alive && setDeploys([]))
+    return () => {
+      alive = false
+    }
+  }, [openDeploy])
+
+  useEffect(() => {
+    if (openDeploy && (sites || []).length > 0 && !sites.some((s) => s.name === openDeploy)) {
+      setOpenDeploy(null)
+    }
+  }, [sites, openDeploy])
 
   useEffect(() => {
     if (!openLogs) return
@@ -519,11 +540,24 @@ export default function HostPanel() {
 
   const createStarterSite = async () => {
     if (publishing) return
-    const name = pickStarterSiteName(sites || [])
+    // The list in memory can be stale (another tab, a slow first load). If the
+    // server says the name is taken, move to the next free name instead of
+    // failing the click.
+    let name = pickStarterSiteName(sites || [])
     setPublishing(true)
-    setProgress('Creating ' + name + '…')
     try {
-      await createSite(name)
+      let created = false
+      for (let attempt = 0; attempt < 5 && !created; attempt++) {
+        setProgress('Creating ' + name + '…')
+        try {
+          await createSite(name)
+          created = true
+        } catch (err) {
+          if (err.status !== 409) throw err
+          name = pickStarterSiteName([...(sites || []), { name }])
+        }
+      }
+      if (!created) throw new Error('Could not find a free sample site name')
       await uploadSiteFiles(name, buildStarterSiteFiles(name))
       setLive({ kind: 'site', name, url: siteUrl(name) })
       toast('Sample site "' + name + '" is live', 'ok')
@@ -1056,6 +1090,66 @@ export default function HostPanel() {
                   <div>
                     <div className="hs-preview">
                       <iframe title={'Preview of ' + site.name} src={'/s/' + site.name + '/'} loading="lazy" />
+                    </div>
+                  </div>
+                </div>
+                <div className="hs-btnrow">
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setOpenDeploy(openDeploy === site.name ? null : site.name)
+                      setDeploys([])
+                    }}
+                    aria-expanded={openDeploy === site.name}
+                  >
+                    <Icon name="file" size={13} />{' '}
+                    {openDeploy === site.name ? 'Hide deploy log' : 'Deploy log'}
+                  </button>
+                </div>
+                <div className={'xwrap' + (openDeploy === site.name ? ' open' : '')}>
+                  <div>
+                    <div className="deploy-log" aria-label={'Deploy log for ' + site.name}>
+                      {openDeploy === site.name &&
+                        (deploys.length === 0 ? (
+                          <div className="deploy-empty muted">No deploys recorded yet.</div>
+                        ) : (
+                          deploys.map((d, i) => (
+                            <div className="deploy-row" key={d.at + ':' + i}>
+                              <span
+                                className={'deploy-dot' + (d.status === 'failed' ? ' is-failed' : '')}
+                                aria-hidden="true"
+                              />
+                              <div className="deploy-main">
+                                <div className="deploy-line">
+                                  <b>{d.summary || d.action}</b>
+                                  {d.status === 'failed' && (
+                                    <span className="chip chip-danger">Failed</span>
+                                  )}
+                                  {typeof d.files === 'number' && d.files > 0 && (
+                                    <span className="chip">
+                                      {d.files} {d.files === 1 ? 'file' : 'files'}
+                                    </span>
+                                  )}
+                                  {typeof d.bytes === 'number' && d.bytes > 0 && (
+                                    <span className="chip">{humanizeBytes(d.bytes)}</span>
+                                  )}
+                                </div>
+                                {d.detail && d.detail.length > 0 && (
+                                  <div className="deploy-files">
+                                    {d.detail.slice(0, 8).join(', ')}
+                                    {d.detail.length > 8
+                                      ? ' +' + (d.detail.length - 8) + ' more'
+                                      : ''}
+                                  </div>
+                                )}
+                                {d.note && <div className="deploy-files">{d.note}</div>}
+                              </div>
+                              <time className="deploy-time muted" title={d.at}>
+                                {timeAgo(d.at)}
+                              </time>
+                            </div>
+                          ))
+                        ))}
                     </div>
                   </div>
                 </div>
